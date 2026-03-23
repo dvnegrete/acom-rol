@@ -26,8 +26,8 @@ export interface Person {
   /** id de PersonRolePreset (jerarquía) */
   role: string;
   /** Funciones que puede desempeñar — se configuran manualmente en el app */
-  canBeSupervisor: boolean;
-  canBeAssistant: boolean;
+  canBePresidente: boolean;
+  canBeLector: boolean;
   canBeUsher: boolean;
   /** Derivado del rol jerárquico, pero puede ajustarse manualmente */
   rotationWeight: number;

@@ -59,8 +59,8 @@ export function groupByWeek(events: ScheduleEvent[]): Map<number, ScheduleEvent[
 
 function eligibleFor(person: Person, roleType: string): boolean {
   if (!person.active) return false;
-  if (roleType === 'supervisor') return person.canBeSupervisor;
-  if (roleType === 'assistant') return person.canBeAssistant;
+  if (roleType === 'supervisor') return person.canBePresidente;
+  if (roleType === 'assistant') return person.canBeLector;
   return person.canBeUsher; // 'usher'
 }
 

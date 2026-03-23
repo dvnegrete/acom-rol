@@ -17,18 +17,28 @@ function emptyPerson(): Person {
     id: '',
     name: '',
     role: DEFAULT_ROLE_ID,
-    canBeSupervisor: false,
-    canBeAssistant: false,
+    canBePresidente: false,
+    canBeLector: false,
     canBeUsher: false,
     rotationWeight: preset.rotationWeight,
     active: true,
   };
 }
 
-/** Retrocompatibilidad: personas sin campo role. */
-function normalize(p: Person): Person {
-  if (p.role) return p;
-  return { ...p, role: DEFAULT_ROLE_ID, rotationWeight: presetById(DEFAULT_ROLE_ID).rotationWeight };
+/** Normaliza registros viejos de IndexedDB:
+ *  - Asigna rol por defecto si falta
+ *  - Migra canBeSupervisor → canBePresidente
+ *  - Migra canBeAssistant  → canBeLector
+ */
+function normalize(p: Person & { canBeSupervisor?: boolean; canBeAssistant?: boolean }): Person {
+  return {
+    ...p,
+    role: p.role ?? DEFAULT_ROLE_ID,
+    rotationWeight: p.rotationWeight ?? presetById(p.role ?? DEFAULT_ROLE_ID).rotationWeight,
+    canBePresidente: p.canBePresidente ?? p.canBeSupervisor ?? false,
+    canBeLector:     p.canBeLector     ?? p.canBeAssistant  ?? false,
+    canBeUsher:      p.canBeUsher      ?? false,
+  };
 }
 
 // ── CSV parsing ───────────────────────────────────────────────────────────────
@@ -114,8 +124,8 @@ async function importFromCSV(text: string): Promise<ImportResult> {
       id: crypto.randomUUID(),
       name,
       role: roleId,
-      canBeSupervisor: false,
-      canBeAssistant: false,
+      canBePresidente: false,
+      canBeLector: false,
       canBeUsher: false,
       rotationWeight: preset.rotationWeight,
       active,
@@ -192,7 +202,7 @@ export default function PeoplePage() {
 
   // ── Inline function toggle ────────────────────────────────────────────────
 
-  const toggleFunction = async (person: Person, field: 'canBeUsher' | 'canBeSupervisor' | 'canBeAssistant') => {
+  const toggleFunction = async (person: Person, field: 'canBeUsher' | 'canBePresidente' | 'canBeLector') => {
     const updated = { ...person, [field]: !person[field] };
     await personsDB.put(updated);
     setPeople((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
@@ -200,7 +210,7 @@ export default function PeoplePage() {
 
   // ── Render ────────────────────────────────────────────────────────────────
 
-  const noFunctions = (p: Person) => !p.canBeUsher && !p.canBeSupervisor && !p.canBeAssistant;
+  const noFunctions = (p: Person) => !p.canBeUsher && !p.canBePresidente && !p.canBeLector;
   const visiblePeople = filterRole ? people.filter((p) => p.role === filterRole) : people;
 
   return (
@@ -246,13 +256,13 @@ export default function PeoplePage() {
                 <span className="chip chip-usher">Acomodador</span>
               </label>
               <label className="fn-check">
-                <input type="checkbox" checked={form.canBeSupervisor}
-                  onChange={(e) => setField('canBeSupervisor', e.target.checked)} />
+                <input type="checkbox" checked={form.canBePresidente}
+                  onChange={(e) => setField('canBePresidente', e.target.checked)} />
                 <span className="chip chip-supervisor">Presidente</span>
               </label>
               <label className="fn-check">
-                <input type="checkbox" checked={form.canBeAssistant}
-                  onChange={(e) => setField('canBeAssistant', e.target.checked)} />
+                <input type="checkbox" checked={form.canBeLector}
+                  onChange={(e) => setField('canBeLector', e.target.checked)} />
                 <span className="chip chip-assistant">Lector</span>
               </label>
             </div>
@@ -380,12 +390,12 @@ export default function PeoplePage() {
                           onChange={() => toggleFunction(p, 'canBeUsher')} />
                       </label>
                       <label className="fn-inline" title="Presidente">
-                        <input type="checkbox" checked={p.canBeSupervisor}
-                          onChange={() => toggleFunction(p, 'canBeSupervisor')} />
+                        <input type="checkbox" checked={p.canBePresidente}
+                          onChange={() => toggleFunction(p, 'canBePresidente')} />
                       </label>
                       <label className="fn-inline" title="Lector">
-                        <input type="checkbox" checked={p.canBeAssistant}
-                          onChange={() => toggleFunction(p, 'canBeAssistant')} />
+                        <input type="checkbox" checked={p.canBeLector}
+                          onChange={() => toggleFunction(p, 'canBeLector')} />
                       </label>
                     </td>
                     <td className="cell-rotation">

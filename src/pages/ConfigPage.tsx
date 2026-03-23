@@ -29,7 +29,18 @@ export default function ConfigPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
-    configDB.get().then((c) => { if (c) setConfig(c); });
+    configDB.get().then((c) => {
+      if (!c) return;
+      // Migrar nombres viejos guardados en IndexedDB
+      const migrated: AppConfig = {
+        ...c,
+        roles: c.roles.map((r) => ({
+          ...r,
+          name: r.name === 'Encargado' ? 'Presidente' : r.name === 'Auxiliar' ? 'Lector' : r.name,
+        })),
+      };
+      setConfig(migrated);
+    });
   }, []);
 
   const toggleDay = (day: number) =>
@@ -175,8 +186,8 @@ export default function ConfigPage() {
               onChange={(e) => setNewRole((p) => ({ ...p, type: e.target.value as RoleType }))}
             >
               <option value="usher">Acomodador</option>
-              <option value="supervisor">Encargado</option>
-              <option value="assistant">Auxiliar</option>
+              <option value="supervisor">Presidente</option>
+              <option value="assistant">Lector</option>
             </select>
             <input
               type="number"

@@ -391,8 +391,8 @@ function PersonSelect({ value, people, role, takenIds, schedule, onChange, getPe
 
   const eligible = people.filter((p) => {
     if (!p.active) return false;
-    if (role.type === 'supervisor') return p.canBeSupervisor;
-    if (role.type === 'assistant') return p.canBeAssistant;
+    if (role.type === 'supervisor') return p.canBePresidente;
+    if (role.type === 'assistant') return p.canBeLector;
     return p.canBeUsher;
   });
 
