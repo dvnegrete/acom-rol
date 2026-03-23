@@ -7,8 +7,8 @@ const DEFAULT_CONFIG: AppConfig = {
   roles: [
     { id: 'puerta', name: 'Acomodadores Puerta', count: 2, type: 'usher' },
     { id: 'internos', name: 'Acomodadores Internos', count: 3, type: 'usher' },
-    { id: 'encargado', name: 'Encargado', count: 1, type: 'supervisor' },
-    { id: 'auxiliar', name: 'Auxiliar', count: 1, type: 'assistant' },
+    { id: 'encargado', name: 'Presidente', count: 1, type: 'supervisor' },
+    { id: 'auxiliar', name: 'Lector', count: 1, type: 'assistant' },
   ],
 };
 
@@ -16,8 +16,8 @@ const DAY_LABELS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viern
 
 const ROLE_LABELS: Record<RoleType, string> = {
   usher: 'Acomodador',
-  supervisor: 'Encargado',
-  assistant: 'Auxiliar',
+  supervisor: 'Presidente',
+  assistant: 'Lector',
 };
 
 const emptyRole = (): Partial<RoleConfig> => ({ name: '', count: 2, type: 'usher' });
@@ -119,8 +119,8 @@ export default function ConfigPage() {
                         onChange={(e) => updateRole(role.id, 'type', e.target.value)}
                       >
                         <option value="usher">Acomodador</option>
-                        <option value="supervisor">Encargado</option>
-                        <option value="assistant">Auxiliar</option>
+                        <option value="supervisor">Presidente</option>
+                        <option value="assistant">Lector</option>
                       </select>
                     </td>
                     <td>

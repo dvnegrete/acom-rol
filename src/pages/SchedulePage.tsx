@@ -305,18 +305,27 @@ function ScheduleTable({
                         <td className="cell-date">{date.getDate()}</td>
                         {config.roles.map((role) => {
                           const assignment = ev.assignments.find((a) => a.roleId === role.id);
+                          // IDs asignados en este evento (todos los slots, para excluirlos al sugerir)
+                          const eventTakenIds = ev.assignments.flatMap((a) => a.personIds).filter(Boolean);
                           return (
                             <td key={role.id} className="cell-assignment">
-                              {Array.from({ length: role.count }, (_, i) => (
-                                <PersonSelect
-                                  key={i}
-                                  value={assignment?.personIds[i] ?? ''}
-                                  people={people}
-                                  role={role}
-                                  onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
-                                  getPersonName={getPersonName}
-                                />
-                              ))}
+                              {Array.from({ length: role.count }, (_, i) => {
+                                const slotValue = assignment?.personIds[i] ?? '';
+                                // takenIds = todos excepto el slot actual (puede reemplazarse a sí mismo)
+                                const takenIds = eventTakenIds.filter((id) => id !== slotValue);
+                                return (
+                                  <PersonSelect
+                                    key={i}
+                                    value={slotValue}
+                                    people={people}
+                                    role={role}
+                                    takenIds={takenIds}
+                                    schedule={schedule}
+                                    onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
+                                    getPersonName={getPersonName}
+                                  />
+                                );
+                              })}
                             </td>
                           );
                         })}
@@ -369,11 +378,15 @@ interface PersonSelectProps {
   value: string;
   people: Person[];
   role: RoleConfig;
+  /** IDs ya asignados en este mismo evento (para no repetir al sugerir). */
+  takenIds: string[];
+  /** Programa del mes, para calcular conteos de rotación. */
+  schedule: MonthSchedule;
   onChange: (id: string) => void;
   getPersonName: (id: string) => string;
 }
 
-function PersonSelect({ value, people, role, onChange, getPersonName }: PersonSelectProps) {
+function PersonSelect({ value, people, role, takenIds, schedule, onChange, getPersonName }: PersonSelectProps) {
   const [editing, setEditing] = useState(false);
 
   const eligible = people.filter((p) => {
@@ -382,6 +395,31 @@ function PersonSelect({ value, people, role, onChange, getPersonName }: PersonSe
     if (role.type === 'assistant') return p.canBeAssistant;
     return p.canBeUsher;
   });
+
+  /** Sugiere el siguiente candidato usando el algoritmo de rotación. */
+  const suggest = () => {
+    // Contar cuántas veces aparece cada persona en el programa actual
+    const counts = new Map<string, number>();
+    for (const ev of schedule.events) {
+      for (const a of ev.assignments) {
+        for (const id of a.personIds) {
+          if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+      }
+    }
+
+    const pool = eligible
+      .filter((p) => p.id !== value)          // distinto al actual
+      .filter((p) => !takenIds.includes(p.id)) // no asignado ya en este evento
+      .sort((a, b) => {
+        // Menor score = más prioritario (mismo criterio que generateSchedule)
+        const sa = (counts.get(a.id) ?? 0) / a.rotationWeight;
+        const sb = (counts.get(b.id) ?? 0) / b.rotationWeight;
+        return sa - sb;
+      });
+
+    if (pool.length > 0) onChange(pool[0].id);
+  };
 
   if (editing) {
     return (
@@ -401,12 +439,21 @@ function PersonSelect({ value, people, role, onChange, getPersonName }: PersonSe
   }
 
   return (
-    <button
-      className={`person-btn ${!value ? 'person-btn--empty' : ''}`}
-      onClick={() => setEditing(true)}
-      title="Clic para cambiar"
-    >
-      {value ? getPersonName(value) : '—'}
-    </button>
+    <span className="person-slot">
+      <button
+        className={`person-btn ${!value ? 'person-btn--empty' : ''}`}
+        onClick={() => setEditing(true)}
+        title="Clic para seleccionar"
+      >
+        {value ? getPersonName(value) : '—'}
+      </button>
+      <button
+        className="btn-suggest no-print"
+        onClick={suggest}
+        title="Sugerir otro (rotación automática)"
+      >
+        ⟳
+      </button>
+    </span>
   );
 }

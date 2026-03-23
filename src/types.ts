@@ -3,7 +3,7 @@ export type RoleType = 'supervisor' | 'assistant' | 'usher';
 /**
  * Rol jerárquico de una persona dentro de la congregación.
  * Determina su peso de rotación (mayor jerarquía → rota menos en asignaciones).
- * Las FUNCIONES que puede desempeñar (acomodador, encargado, auxiliar)
+ * Las FUNCIONES que puede desempeñar (acomodador, presidente, lector)
  * se configuran por separado en el perfil de cada persona.
  */
 export interface PersonRolePreset {

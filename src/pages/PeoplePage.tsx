@@ -33,7 +33,7 @@ function normalize(p: Person): Person {
 
 // ── CSV parsing ───────────────────────────────────────────────────────────────
 // Formato: Nombre, Rol jerárquico, Activo
-// Las funciones (acomodador/encargado/auxiliar) NO vienen en el CSV;
+// Las funciones (acomodador/presidente/lector) NO vienen en el CSV;
 // el usuario las configura manualmente después de importar.
 
 /** Detecta si el archivo usa coma o punto y coma como separador. */
@@ -248,12 +248,12 @@ export default function PeoplePage() {
               <label className="fn-check">
                 <input type="checkbox" checked={form.canBeSupervisor}
                   onChange={(e) => setField('canBeSupervisor', e.target.checked)} />
-                <span className="chip chip-supervisor">Encargado</span>
+                <span className="chip chip-supervisor">Presidente</span>
               </label>
               <label className="fn-check">
                 <input type="checkbox" checked={form.canBeAssistant}
                   onChange={(e) => setField('canBeAssistant', e.target.checked)} />
-                <span className="chip chip-assistant">Auxiliar</span>
+                <span className="chip chip-assistant">Lector</span>
               </label>
             </div>
           </fieldset>
@@ -351,8 +351,8 @@ export default function PeoplePage() {
                 <th>Jerarquía</th>
                 <th className="th-fn">
                   <span className="chip chip-usher">Acom.</span>
-                  <span className="chip chip-supervisor">Enc.</span>
-                  <span className="chip chip-assistant">Aux.</span>
+                  <span className="chip chip-supervisor">Pres.</span>
+                  <span className="chip chip-assistant">Lect.</span>
                 </th>
                 <th>Rotación</th>
                 <th>Estado</th>
@@ -379,11 +379,11 @@ export default function PeoplePage() {
                         <input type="checkbox" checked={p.canBeUsher}
                           onChange={() => toggleFunction(p, 'canBeUsher')} />
                       </label>
-                      <label className="fn-inline" title="Encargado">
+                      <label className="fn-inline" title="Presidente">
                         <input type="checkbox" checked={p.canBeSupervisor}
                           onChange={() => toggleFunction(p, 'canBeSupervisor')} />
                       </label>
-                      <label className="fn-inline" title="Auxiliar">
+                      <label className="fn-inline" title="Lector">
                         <input type="checkbox" checked={p.canBeAssistant}
                           onChange={() => toggleFunction(p, 'canBeAssistant')} />
                       </label>

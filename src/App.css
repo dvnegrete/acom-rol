@@ -430,9 +430,16 @@ input:focus, select:focus {
 .btn-add-event:hover { opacity: 1; text-decoration: underline; }
 
 /* Celda de persona editable */
-.person-btn {
-  display: block;
+.person-slot {
+  display: flex;
+  align-items: center;
+  gap: .2rem;
   width: 100%;
+}
+
+.person-btn {
+  flex: 1;
+  min-width: 0;
   background: none;
   border: 1px dashed transparent;
   border-radius: 4px;
@@ -453,6 +460,25 @@ input:focus, select:focus {
 }
 .person-btn--empty { color: #cbd5e1; font-style: italic; }
 .person-btn--empty:hover { color: var(--primary); font-style: normal; }
+
+.btn-suggest {
+  flex-shrink: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: .1rem .3rem;
+  font-size: .8rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  line-height: 1;
+  transition: all .12s;
+}
+.btn-suggest:hover {
+  background: #eff6ff;
+  border-color: var(--primary);
+  color: var(--primary);
+  transform: rotate(-30deg);
+}
 
 .person-select { width: 100%; font-size: .8rem; }
 
