@@ -1,0 +1,412 @@
+import { useState, useEffect, Fragment } from 'react';
+import type { AppConfig, MonthSchedule, ScheduleEvent, Person, RoleConfig } from '../types';
+import { configDB, schedulesDB, personsDB } from '../db';
+import { generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO } from '../utils';
+
+const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+export default function SchedulePage() {
+  const now = new Date();
+  const [year, setYear] = useState(now.getFullYear());
+  const [month, setMonth] = useState(now.getMonth() + 1);
+  const [config, setConfig] = useState<AppConfig | null>(null);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [schedule, setSchedule] = useState<MonthSchedule | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    configDB.get().then(setConfig);
+    personsDB.getAll().then(setPeople);
+  }, []);
+
+  const scheduleId = `${year}-${String(month).padStart(2, '0')}`;
+
+  const generate = async () => {
+    if (!config || config.roles.length === 0) {
+      alert('Configura los roles primero en la pestaña Configuración.');
+      return;
+    }
+    if (config.eventDays.length === 0) {
+      alert('Configura al menos un día de evento en Configuración.');
+      return;
+    }
+    const existing = await schedulesDB.get(scheduleId);
+    if (existing) {
+      if (!confirm('Ya existe un programa para este mes. ¿Regenerar? Se perderán los cambios guardados.')) {
+        setSchedule(existing);
+        return;
+      }
+    }
+    const newSched = generateSchedule(year, month, config.eventDays, config.roles, people);
+    setSchedule(newSched);
+    setSaved(false);
+  };
+
+  const load = async () => {
+    const existing = await schedulesDB.get(scheduleId);
+    if (existing) {
+      setSchedule(existing);
+      setSaved(true);
+    } else {
+      alert('No hay programa guardado para este mes. Usa "Generar".');
+    }
+  };
+
+  const save = async () => {
+    if (!schedule) return;
+    await schedulesDB.put(schedule);
+    setSaved(true);
+  };
+
+  // ── Mutadores de schedule ──────────────────────────────────────────────────
+
+  const updateAssignment = (eventId: string, roleId: string, idx: number, personId: string) => {
+    setSchedule((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        events: prev.events.map((ev) =>
+          ev.id !== eventId
+            ? ev
+            : {
+                ...ev,
+                assignments: ev.assignments.map((a) => {
+                  if (a.roleId !== roleId) return a;
+                  const ids = [...a.personIds];
+                  ids[idx] = personId;
+                  return { ...a, personIds: ids };
+                }),
+              }
+        ),
+      };
+    });
+    setSaved(false);
+  };
+
+  const toggleCancelled = (eventId: string) => {
+    setSchedule((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        events: prev.events.map((ev) =>
+          ev.id === eventId ? { ...ev, cancelled: !ev.cancelled } : ev
+        ),
+      };
+    });
+    setSaved(false);
+  };
+
+  const updateCancelMessage = (eventId: string, msg: string) => {
+    setSchedule((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        events: prev.events.map((ev) =>
+          ev.id === eventId ? { ...ev, cancelMessage: msg } : ev
+        ),
+      };
+    });
+    setSaved(false);
+  };
+
+  const addExtraEvent = (week: number, existingDates: string[]) => {
+    if (!schedule || !config) return;
+    const input = prompt(
+      `Día del mes para el evento adicional en la semana ${week} (1–31):`
+    );
+    if (!input) return;
+    const day = parseInt(input, 10);
+    if (isNaN(day) || day < 1 || day > 31) { alert('Día inválido.'); return; }
+    const dateObj = new Date(schedule.year, schedule.month - 1, day);
+    if (dateObj.getMonth() + 1 !== schedule.month) { alert('Ese día no existe en el mes.'); return; }
+    const dateStr = toISO(dateObj);
+    if (existingDates.includes(dateStr)) { alert('Ya existe un evento en esa fecha.'); return; }
+
+    const newEvent: ScheduleEvent = {
+      id: `ev-extra-${Date.now()}`,
+      date: dateStr,
+      cancelled: false,
+      cancelMessage: '',
+      assignments: config.roles.map((role) => ({
+        roleId: role.id,
+        personIds: Array(role.count).fill(''),
+      })),
+    };
+    setSchedule((prev) => {
+      if (!prev) return prev;
+      const events = [...prev.events, newEvent].sort((a, b) => a.date.localeCompare(b.date));
+      return { ...prev, events };
+    });
+    setSaved(false);
+  };
+
+  const removeEvent = (eventId: string) => {
+    if (!confirm('¿Eliminar este evento de la programación?')) return;
+    setSchedule((prev) => {
+      if (!prev) return prev;
+      return { ...prev, events: prev.events.filter((ev) => ev.id !== eventId) };
+    });
+    setSaved(false);
+  };
+
+  const getPersonName = (id: string) =>
+    id ? (people.find((p) => p.id === id)?.name ?? '(desconocido)') : '';
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+
+  return (
+    <div className="page schedule-page">
+      {/* Controles — ocultos al imprimir */}
+      <div className="schedule-header no-print">
+        <h2>Programación</h2>
+        <div className="schedule-controls">
+          <select value={month} onChange={(e) => setMonth(Number(e.target.value))}>
+            {MONTHS.map((m) => (
+              <option key={m} value={m}>{MONTH_SHORT[m - 1]}</option>
+            ))}
+          </select>
+          <input
+            type="number"
+            value={year}
+            min={2020}
+            max={2035}
+            style={{ width: 80 }}
+            onChange={(e) => setYear(Number(e.target.value))}
+          />
+          <button className="btn-primary" onClick={generate}>
+            Generar
+          </button>
+          <button className="btn-secondary" onClick={load}>
+            Cargar
+          </button>
+          {schedule && (
+            <>
+              <button
+                className={saved ? 'btn-secondary btn-saved' : 'btn-secondary'}
+                onClick={save}
+              >
+                {saved ? '✓ Guardado' : 'Guardar'}
+              </button>
+              <button className="btn-primary" onClick={() => window.print()}>
+                Imprimir / PDF
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Documento imprimible */}
+      {schedule && config ? (
+        <div className="schedule-document">
+          <div className="schedule-title">
+            <p className="schedule-label">Programación de Acomodadores</p>
+            <p className="schedule-month">
+              {getMonthName(schedule.month).toUpperCase()} {schedule.year}
+            </p>
+          </div>
+
+          <ScheduleTable
+            schedule={schedule}
+            config={config}
+            people={people}
+            onUpdateAssignment={updateAssignment}
+            onToggleCancelled={toggleCancelled}
+            onUpdateCancelMessage={updateCancelMessage}
+            onAddExtraEvent={addExtraEvent}
+            onRemoveEvent={removeEvent}
+            getPersonName={getPersonName}
+          />
+        </div>
+      ) : (
+        <div className="empty-state no-print">
+          <p>Selecciona un mes y haz clic en <strong>Generar</strong> para crear el programa.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── ScheduleTable ─────────────────────────────────────────────────────────────
+
+interface TableProps {
+  schedule: MonthSchedule;
+  config: AppConfig;
+  people: Person[];
+  onUpdateAssignment: (eventId: string, roleId: string, idx: number, personId: string) => void;
+  onToggleCancelled: (eventId: string) => void;
+  onUpdateCancelMessage: (eventId: string, msg: string) => void;
+  onAddExtraEvent: (week: number, existingDates: string[]) => void;
+  onRemoveEvent: (eventId: string) => void;
+  getPersonName: (id: string) => string;
+}
+
+function ScheduleTable({
+  schedule,
+  config,
+  people,
+  onUpdateAssignment,
+  onToggleCancelled,
+  onUpdateCancelMessage,
+  onAddExtraEvent,
+  onRemoveEvent,
+  getPersonName,
+}: TableProps) {
+  const weekGroups = groupByWeek(schedule.events);
+  const sortedWeeks = Array.from(weekGroups.entries()).sort(([a], [b]) => a - b);
+  const allDates = schedule.events.map((e) => e.date);
+
+  return (
+    <div className="table-wrapper">
+      <table className="schedule-table">
+        <thead>
+          <tr>
+            <th className="col-sem">Sem.</th>
+            <th className="col-day">Día</th>
+            <th className="col-date">Fecha</th>
+            {config.roles.map((role) => (
+              <th key={role.id}>
+                {role.name}
+                <span className="th-count"> ({role.count})</span>
+              </th>
+            ))}
+            <th className="col-actions no-print">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sortedWeeks.map(([week, events]) => (
+            <Fragment key={week}>
+              {events.map((ev, idx) => {
+                const date = fromISO(ev.date);
+                return (
+                  <tr key={ev.id} className={ev.cancelled ? 'row-cancelled' : ''}>
+                    {/* Celda de semana con rowspan */}
+                    {idx === 0 && (
+                      <td rowSpan={events.length} className="cell-week">
+                        {week}
+                      </td>
+                    )}
+
+                    {ev.cancelled ? (
+                      /* Fila cancelada: ocupa día + fecha + todas las columnas de roles */
+                      <td colSpan={2 + config.roles.length} className="cell-cancel">
+                        <span className="cancel-x">✕</span>
+                        <input
+                          className="cancel-input"
+                          value={ev.cancelMessage}
+                          placeholder="Descripción (ej: No hay reunión)"
+                          onChange={(e) => onUpdateCancelMessage(ev.id, e.target.value)}
+                        />
+                        <span className="cancel-print-text">{ev.cancelMessage || 'Evento cancelado'}</span>
+                      </td>
+                    ) : (
+                      <>
+                        <td className="cell-day">{getDayShort(date)}</td>
+                        <td className="cell-date">{date.getDate()}</td>
+                        {config.roles.map((role) => {
+                          const assignment = ev.assignments.find((a) => a.roleId === role.id);
+                          return (
+                            <td key={role.id} className="cell-assignment">
+                              {Array.from({ length: role.count }, (_, i) => (
+                                <PersonSelect
+                                  key={i}
+                                  value={assignment?.personIds[i] ?? ''}
+                                  people={people}
+                                  role={role}
+                                  onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
+                                  getPersonName={getPersonName}
+                                />
+                              ))}
+                            </td>
+                          );
+                        })}
+                      </>
+                    )}
+
+                    {/* Acciones por fila */}
+                    <td className="cell-row-actions no-print">
+                      <button
+                        className={`btn-xs ${ev.cancelled ? 'btn-warning' : 'btn-outline'}`}
+                        title={ev.cancelled ? 'Restaurar evento' : 'Cancelar evento'}
+                        onClick={() => onToggleCancelled(ev.id)}
+                      >
+                        {ev.cancelled ? '↩' : '✕'}
+                      </button>
+                      <button
+                        className="btn-xs btn-danger"
+                        title="Eliminar fila"
+                        onClick={() => onRemoveEvent(ev.id)}
+                      >
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+
+              {/* Fila de acción para agregar evento extra */}
+              <tr className="row-extra no-print">
+                <td colSpan={3 + config.roles.length + 1}>
+                  <button
+                    className="btn-add-event"
+                    onClick={() => onAddExtraEvent(week, allDates)}
+                  >
+                    + Agregar evento a la semana {week}
+                  </button>
+                </td>
+              </tr>
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// ── PersonSelect ──────────────────────────────────────────────────────────────
+
+interface PersonSelectProps {
+  value: string;
+  people: Person[];
+  role: RoleConfig;
+  onChange: (id: string) => void;
+  getPersonName: (id: string) => string;
+}
+
+function PersonSelect({ value, people, role, onChange, getPersonName }: PersonSelectProps) {
+  const [editing, setEditing] = useState(false);
+
+  const eligible = people.filter((p) => {
+    if (!p.active) return false;
+    if (role.type === 'supervisor') return p.canBeSupervisor;
+    if (role.type === 'assistant') return p.canBeAssistant;
+    return p.canBeUsher;
+  });
+
+  if (editing) {
+    return (
+      <select
+        className="person-select"
+        value={value}
+        autoFocus
+        onChange={(e) => { onChange(e.target.value); setEditing(false); }}
+        onBlur={() => setEditing(false)}
+      >
+        <option value="">— Sin asignar —</option>
+        {eligible.map((p) => (
+          <option key={p.id} value={p.id}>{p.name}</option>
+        ))}
+      </select>
+    );
+  }
+
+  return (
+    <button
+      className={`person-btn ${!value ? 'person-btn--empty' : ''}`}
+      onClick={() => setEditing(true)}
+      title="Clic para cambiar"
+    >
+      {value ? getPersonName(value) : '—'}
+    </button>
+  );
+}
