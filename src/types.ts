@@ -1,12 +1,36 @@
 export type RoleType = 'supervisor' | 'assistant' | 'usher';
 
+/**
+ * Rol jerárquico de una persona dentro de la congregación.
+ * Determina su peso de rotación (mayor jerarquía → rota menos en asignaciones).
+ * Las FUNCIONES que puede desempeñar (acomodador, encargado, auxiliar)
+ * se configuran por separado en el perfil de cada persona.
+ */
+export interface PersonRolePreset {
+  id: string;
+  label: string;
+  /** 1 = rota poco · 2 = rota normal · 3 = rota más */
+  rotationWeight: number;
+}
+
+export const PERSON_ROLES: PersonRolePreset[] = [
+  { id: 'PB', label: 'Publicador', rotationWeight: 2 },
+  { id: 'PNB', label: 'Publicador No Bautzado', rotationWeight: 1 },
+  { id: 'SM', label: 'Siervo ministerial', rotationWeight: 3 },
+  { id: 'A', label: 'Anciano', rotationWeight: 1 },
+];
+
 export interface Person {
   id: string;
   name: string;
+  /** id de PersonRolePreset (jerarquía) */
+  role: string;
+  /** Funciones que puede desempeñar — se configuran manualmente en el app */
   canBeSupervisor: boolean;
   canBeAssistant: boolean;
   canBeUsher: boolean;
-  rotationWeight: number; // 1=normal, 2=más frecuente, 3=muy frecuente
+  /** Derivado del rol jerárquico, pero puede ajustarse manualmente */
+  rotationWeight: number;
   active: boolean;
 }
 

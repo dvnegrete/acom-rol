@@ -1,54 +1,174 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { Person } from '../types';
+import { PERSON_ROLES } from '../types';
 import { personsDB } from '../db';
 
-const emptyPerson = (): Person => ({
-  id: '',
-  name: '',
-  canBeSupervisor: false,
-  canBeAssistant: false,
-  canBeUsher: true,
-  rotationWeight: 1,
-  active: true,
-});
+// ── Helpers ───────────────────────────────────────────────────────────────────
 
-const ROTATION_LABELS: Record<number, string> = {
-  1: 'Normal',
-  2: 'Alta',
-  3: 'Muy alta',
-};
+const DEFAULT_ROLE_ID = PERSON_ROLES[0].id;
+
+function presetById(id: string) {
+  return PERSON_ROLES.find((r) => r.id === id) ?? PERSON_ROLES[0];
+}
+
+function emptyPerson(): Person {
+  const preset = presetById(DEFAULT_ROLE_ID);
+  return {
+    id: '',
+    name: '',
+    role: DEFAULT_ROLE_ID,
+    canBeSupervisor: false,
+    canBeAssistant: false,
+    canBeUsher: false,
+    rotationWeight: preset.rotationWeight,
+    active: true,
+  };
+}
+
+/** Retrocompatibilidad: personas sin campo role. */
+function normalize(p: Person): Person {
+  if (p.role) return p;
+  return { ...p, role: DEFAULT_ROLE_ID, rotationWeight: presetById(DEFAULT_ROLE_ID).rotationWeight };
+}
+
+// ── CSV parsing ───────────────────────────────────────────────────────────────
+// Formato: Nombre, Rol jerárquico, Activo
+// Las funciones (acomodador/encargado/auxiliar) NO vienen en el CSV;
+// el usuario las configura manualmente después de importar.
+
+/** Detecta si el archivo usa coma o punto y coma como separador. */
+function detectSeparator(text: string): ',' | ';' {
+  const firstDataLine = text.split(/\r?\n/).find((l) => l.trim() && !l.startsWith('#')) ?? '';
+  const semicolons = (firstDataLine.match(/;/g) ?? []).length;
+  const commas    = (firstDataLine.match(/,/g) ?? []).length;
+  return semicolons > commas ? ';' : ',';
+}
+
+function parseCSVLine(line: string, sep: string): string[] {
+  const result: string[] = [];
+  let cur = '';
+  let inQuote = false;
+  for (const ch of line) {
+    if (ch === '"') { inQuote = !inQuote; continue; }
+    if (ch === sep && !inQuote) { result.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  result.push(cur.trim());
+  return result;
+}
+
+/**
+ * Mapea el texto de la columna Rol a un id de PERSON_ROLES.
+ * Prioridad: 1) exacto por id  2) exacto por etiqueta  3) parcial por etiqueta.
+ * Ejemplos válidos: "Anciano", "SM", "PB", "PNB" (insensible a mayúsculas/acentos).
+ */
+function matchRole(raw: string): string {
+  const norm = (s: string) =>
+    s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const v = norm(raw);
+  if (!v) return DEFAULT_ROLE_ID;
+
+  // 1. Exacto por id (ej. "SM" === "SM", "PNB" === "PNB")
+  for (const p of PERSON_ROLES) {
+    if (v === norm(p.id)) return p.id;
+  }
+  // 2. Exacto por etiqueta (ej. "Anciano" === "Anciano")
+  for (const p of PERSON_ROLES) {
+    if (v === norm(p.label)) return p.id;
+  }
+  // 3. Parcial: la etiqueta comienza con el valor (para etiquetas compuestas)
+  for (const p of PERSON_ROLES) {
+    if (norm(p.label).startsWith(v) || v.startsWith(norm(p.id))) return p.id;
+  }
+  return DEFAULT_ROLE_ID;
+}
+
+/** Activo: acepta SI/NO (y variantes comunes). Devuelve false para cualquier otra cosa. */
+function parseActive(raw: string): boolean {
+  const v = raw.trim().toLowerCase();
+  if (v === 'no') return false;
+  return ['si', 'sí', '1', 'true', 'yes'].includes(v);
+}
+
+interface ImportResult { imported: number; errors: string[]; }
+
+async function importFromCSV(text: string): Promise<ImportResult> {
+  // Eliminar BOM UTF-8 que Excel agrega al guardar como CSV
+  const clean = text.replace(/^\uFEFF/, '');
+  const sep = detectSeparator(clean);
+  const lines = clean.split(/\r?\n/).filter((l) => l.trim() && !l.startsWith('#'));
+  let imported = 0;
+  const errors: string[] = [];
+
+  for (const line of lines) {
+    const cols = parseCSVLine(line, sep);
+    const name = cols[0]?.trim();
+    if (!name) { errors.push(`Sin nombre: "${line}"`); continue; }
+
+    const roleId = matchRole(cols[1] ?? '');
+    const active = cols[2] !== undefined ? parseActive(cols[2]) : true;
+    const preset = presetById(roleId);
+
+    // Funciones todas en false — el usuario las configura después
+    const person: Person = {
+      id: crypto.randomUUID(),
+      name,
+      role: roleId,
+      canBeSupervisor: false,
+      canBeAssistant: false,
+      canBeUsher: false,
+      rotationWeight: preset.rotationWeight,
+      active,
+    };
+
+    await personsDB.put(person);
+    imported++;
+  }
+  return { imported, errors };
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
 
 export default function PeoplePage() {
-  const [people, setPeople] = useState<Person[]>([]);
-  const [form, setForm] = useState<Person>(emptyPerson());
-  const [editing, setEditing] = useState(false);
+  const [people, setPeople]       = useState<Person[]>([]);
+  const [form, setForm]           = useState<Person>(emptyPerson());
+  const [editing, setEditing]     = useState(false);
+  const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [filterRole, setFilterRole] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const load = () =>
-    personsDB
-      .getAll()
-      .then((list) => setPeople(list.sort((a, b) => a.name.localeCompare(b.name))));
+    personsDB.getAll().then((list) =>
+      setPeople(list.map(normalize).sort((a, b) => a.name.localeCompare(b.name)))
+    );
 
   useEffect(() => { load(); }, []);
 
+  // ── Form ──────────────────────────────────────────────────────────────────
+
+  const setField = <K extends keyof Person>(k: K, v: Person[K]) =>
+    setForm((p) => ({ ...p, [k]: v }));
+
+  const applyRole = (roleId: string) => {
+    const preset = presetById(roleId);
+    setForm((p) => ({ ...p, role: roleId, rotationWeight: preset.rotationWeight }));
+  };
+
   const save = async () => {
     if (!form.name.trim()) return;
-    const person: Person = editing ? form : { ...form, id: crypto.randomUUID() };
-    await personsDB.put(person);
+    await personsDB.put(editing ? form : { ...form, id: crypto.randomUUID() });
     setForm(emptyPerson());
     setEditing(false);
     load();
   };
 
   const startEdit = (p: Person) => {
-    setForm(p);
+    setForm(normalize(p));
     setEditing(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const cancel = () => {
-    setForm(emptyPerson());
-    setEditing(false);
-  };
+  const cancel = () => { setForm(emptyPerson()); setEditing(false); };
 
   const remove = async (id: string) => {
     if (!confirm('¿Eliminar esta persona?')) return;
@@ -56,124 +176,238 @@ export default function PeoplePage() {
     load();
   };
 
-  const set = <K extends keyof Person>(field: K, value: Person[K]) =>
-    setForm((p) => ({ ...p, [field]: value }));
+  // ── CSV import ────────────────────────────────────────────────────────────
+
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const result = await importFromCSV(await file.text());
+    load();
+    const text = `✓ ${result.imported} persona(s) importada(s) — funciones pendientes de configurar` +
+      (result.errors.length ? `  ·  ${result.errors.length} error(es)` : '');
+    setImportMsg({ ok: result.errors.length === 0, text });
+    setTimeout(() => setImportMsg(null), 7000);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  // ── Inline function toggle ────────────────────────────────────────────────
+
+  const toggleFunction = async (person: Person, field: 'canBeUsher' | 'canBeSupervisor' | 'canBeAssistant') => {
+    const updated = { ...person, [field]: !person[field] };
+    await personsDB.put(updated);
+    setPeople((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+  };
+
+  // ── Render ────────────────────────────────────────────────────────────────
+
+  const noFunctions = (p: Person) => !p.canBeUsher && !p.canBeSupervisor && !p.canBeAssistant;
+  const visiblePeople = filterRole ? people.filter((p) => p.role === filterRole) : people;
 
   return (
     <div className="page">
       <h2>Personas</h2>
 
-      {/* Formulario */}
+      {/* ── Formulario ──────────────────────────────────────────────── */}
       <section className="card">
         <h3>{editing ? 'Editar Persona' : 'Agregar Persona'}</h3>
-        <div className="form-grid">
+
+        <div className="person-form-grid">
+          {/* Nombre */}
           <div className="form-group">
             <label>Nombre completo</label>
             <input
               value={form.name}
-              onChange={(e) => set('name', e.target.value)}
+              onChange={(e) => setField('name', e.target.value)}
               placeholder="Nombre completo"
             />
           </div>
+
+          {/* Rol jerárquico */}
           <div className="form-group">
-            <label>Frecuencia de rotación</label>
-            <select
-              value={form.rotationWeight}
-              onChange={(e) => set('rotationWeight', Number(e.target.value))}
-            >
-              <option value={1}>Normal</option>
-              <option value={2}>Más frecuente</option>
-              <option value={3}>Muy frecuente</option>
+            <label>Rol / Jerarquía</label>
+            <select value={form.role} onChange={(e) => applyRole(e.target.value)}>
+              {PERSON_ROLES.map((r) => (
+                <option key={r.id} value={r.id}>{r.label}</option>
+              ))}
             </select>
+            <span className="field-hint">
+              Rotación: {'●'.repeat(presetById(form.role).rotationWeight)}
+              <span className="rotation-empty">{'●'.repeat(3 - presetById(form.role).rotationWeight)}</span>
+            </span>
           </div>
-          <div className="form-checkboxes">
-            <label>
-              <input
-                type="checkbox"
-                checked={form.canBeUsher}
-                onChange={(e) => set('canBeUsher', e.target.checked)}
-              />
-              Puede ser Acomodador
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={form.canBeSupervisor}
-                onChange={(e) => set('canBeSupervisor', e.target.checked)}
-              />
-              Puede ser Encargado
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={form.canBeAssistant}
-                onChange={(e) => set('canBeAssistant', e.target.checked)}
-              />
-              Puede ser Auxiliar
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={form.active}
-                onChange={(e) => set('active', e.target.checked)}
-              />
+
+          {/* Funciones */}
+          <fieldset className="functions-fieldset">
+            <legend>Funciones que puede desempeñar</legend>
+            <div className="functions-grid">
+              <label className="fn-check">
+                <input type="checkbox" checked={form.canBeUsher}
+                  onChange={(e) => setField('canBeUsher', e.target.checked)} />
+                <span className="chip chip-usher">Acomodador</span>
+              </label>
+              <label className="fn-check">
+                <input type="checkbox" checked={form.canBeSupervisor}
+                  onChange={(e) => setField('canBeSupervisor', e.target.checked)} />
+                <span className="chip chip-supervisor">Encargado</span>
+              </label>
+              <label className="fn-check">
+                <input type="checkbox" checked={form.canBeAssistant}
+                  onChange={(e) => setField('canBeAssistant', e.target.checked)} />
+                <span className="chip chip-assistant">Auxiliar</span>
+              </label>
+            </div>
+          </fieldset>
+
+          {/* Activo */}
+          <div className="form-group form-group--center">
+            <label className="inline-check">
+              <input type="checkbox" checked={form.active}
+                onChange={(e) => setField('active', e.target.checked)} />
               Activo
             </label>
           </div>
         </div>
+
         <div className="form-actions">
           <button className="btn-primary" onClick={save}>
             {editing ? 'Guardar Cambios' : 'Agregar'}
           </button>
-          {editing && (
-            <button className="btn-secondary" onClick={cancel}>
-              Cancelar
-            </button>
-          )}
+          {editing && <button className="btn-secondary" onClick={cancel}>Cancelar</button>}
         </div>
       </section>
 
-      {/* Lista */}
+      {/* ── Lista + importar ─────────────────────────────────────────── */}
       <section className="card">
-        <h3>Lista de Personas ({people.length})</h3>
+        <div className="card-header-row">
+          <h3 style={{ border: 'none', padding: 0, margin: 0 }}>
+            Lista de Personas ({people.length})
+          </h3>
+          <div className="import-area">
+            <input ref={fileRef} type="file" accept=".csv,text/csv"
+              style={{ display: 'none' }} onChange={handleFile} />
+            <button className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
+              ↑ Importar CSV
+            </button>
+            <a className="btn-outline btn-sm"
+              href={`data:text/csv;charset=utf-8,${encodeURIComponent(
+                '# Columnas: Nombre, Rol, Activo\n' +
+                `# Roles válidos: ${PERSON_ROLES.map(r => `${r.id} (${r.label})`).join(' · ')}\n` +
+                '# Activo: SI o NO\n' +
+                'María García,Anciano,SI\n' +
+                'Juan Pérez,SM,SI\n' +
+                'Carlos López,PB,SI\n' +
+                'Ana Torres,PNB,NO'
+              )}`}
+              download="personas_ejemplo.csv">
+              ↓ Ejemplo
+            </a>
+          </div>
+        </div>
+
+        <p className="hint">
+          CSV: <code>Nombre, Rol, Activo</code> — Roles: <code>{PERSON_ROLES.map(r => r.id).join(' · ')}</code> — Activo: <code>SI</code> / <code>NO</code>.
+          Las funciones se asignan aquí después de importar.
+        </p>
+
+        {importMsg && (
+          <div className={`import-msg ${importMsg.ok ? '' : 'import-msg--warn'}`}>
+            {importMsg.text}
+          </div>
+        )}
+
+        {/* ── Filtro por rol ── */}
+        {people.length > 0 && (
+          <div className="role-filter">
+            <button
+              className={`filter-pill ${filterRole === null ? 'active' : ''}`}
+              onClick={() => setFilterRole(null)}
+            >
+              Todos ({people.length})
+            </button>
+            {PERSON_ROLES.filter(r => people.some(p => p.role === r.id)).map((r) => {
+              const count = people.filter(p => p.role === r.id).length;
+              const pending = people.filter(p => p.role === r.id && noFunctions(p)).length;
+              return (
+                <button
+                  key={r.id}
+                  className={`filter-pill filter-pill--${PERSON_ROLES.findIndex(x => x.id === r.id)} ${filterRole === r.id ? 'active' : ''}`}
+                  onClick={() => setFilterRole(prev => prev === r.id ? null : r.id)}
+                >
+                  {r.label} ({count})
+                  {pending > 0 && <span className="filter-pill-warn">{pending} sin funciones</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {people.length === 0 ? (
-          <p className="empty">No hay personas registradas.</p>
+          <p className="empty" style={{ marginTop: '1rem' }}>No hay personas registradas.</p>
         ) : (
-          <table className="data-table">
+          <table className="data-table" style={{ marginTop: '0.5rem' }}>
             <thead>
               <tr>
                 <th>Nombre</th>
-                <th>Acomodador</th>
-                <th>Encargado</th>
-                <th>Auxiliar</th>
+                <th>Jerarquía</th>
+                <th className="th-fn">
+                  <span className="chip chip-usher">Acom.</span>
+                  <span className="chip chip-supervisor">Enc.</span>
+                  <span className="chip chip-assistant">Aux.</span>
+                </th>
                 <th>Rotación</th>
                 <th>Estado</th>
                 <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
-              {people.map((p) => (
-                <tr key={p.id} className={!p.active ? 'row-inactive' : ''}>
-                  <td className="cell-name">{p.name}</td>
-                  <td className="cell-check">{p.canBeUsher ? '✓' : '—'}</td>
-                  <td className="cell-check">{p.canBeSupervisor ? '✓' : '—'}</td>
-                  <td className="cell-check">{p.canBeAssistant ? '✓' : '—'}</td>
-                  <td>{ROTATION_LABELS[p.rotationWeight] ?? 'Normal'}</td>
-                  <td>
-                    <span className={`badge ${p.active ? 'badge-active' : 'badge-inactive'}`}>
-                      {p.active ? 'Activo' : 'Inactivo'}
-                    </span>
-                  </td>
-                  <td>
-                    <button className="btn-sm btn-secondary" onClick={() => startEdit(p)}>
-                      Editar
-                    </button>
-                    <button className="btn-sm btn-danger" onClick={() => remove(p.id)}>
-                      Eliminar
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {visiblePeople.map((p) => {
+                const preset = presetById(p.role);
+                return (
+                  <tr key={p.id} className={[
+                    !p.active ? 'row-inactive' : '',
+                    noFunctions(p) ? 'row-no-fn' : '',
+                  ].join(' ')}>
+                    <td className="cell-name">{p.name}</td>
+                    <td>
+                      <span className={`badge badge-hier-${PERSON_ROLES.findIndex(r => r.id === preset.id)}`}>
+                        {preset.label}
+                      </span>
+                    </td>
+                    {/* Funciones editables inline */}
+                    <td className="cell-fn-checks">
+                      <label className="fn-inline" title="Acomodador">
+                        <input type="checkbox" checked={p.canBeUsher}
+                          onChange={() => toggleFunction(p, 'canBeUsher')} />
+                      </label>
+                      <label className="fn-inline" title="Encargado">
+                        <input type="checkbox" checked={p.canBeSupervisor}
+                          onChange={() => toggleFunction(p, 'canBeSupervisor')} />
+                      </label>
+                      <label className="fn-inline" title="Auxiliar">
+                        <input type="checkbox" checked={p.canBeAssistant}
+                          onChange={() => toggleFunction(p, 'canBeAssistant')} />
+                      </label>
+                    </td>
+                    <td className="cell-rotation">
+                      <span className="rot-dots">{'●'.repeat(preset.rotationWeight)}</span>
+                      <span className="rotation-empty">{'●'.repeat(3 - preset.rotationWeight)}</span>
+                    </td>
+                    <td>
+                      <span className={`badge ${p.active ? 'badge-active' : 'badge-inactive'}`}>
+                        {p.active ? 'Activo' : 'Inactivo'}
+                      </span>
+                    </td>
+                    <td>
+                      <button className="btn-sm btn-secondary" onClick={() => startEdit(p)}>
+                        Editar
+                      </button>
+                      <button className="btn-sm btn-danger" onClick={() => remove(p.id)}>
+                        Eliminar
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         )}
