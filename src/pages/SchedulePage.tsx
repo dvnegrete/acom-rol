@@ -13,7 +13,7 @@ export default function SchedulePage() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [schedule, setSchedule] = useState<MonthSchedule | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(false);  
 
   useEffect(() => {
     configDB.get().then(setConfig);
@@ -200,7 +200,7 @@ export default function SchedulePage() {
       {schedule && config ? (
         <div className="schedule-document">
           <div className="schedule-title">
-            <p className="schedule-label">Programación de Acomodadores</p>
+            <p className="schedule-label">Programa - {schedule.year}</p>
             <p className="schedule-month">
               {getMonthName(schedule.month).toUpperCase()} {schedule.year}
             </p>
@@ -256,6 +256,15 @@ function ScheduleTable({
   const sortedWeeks = Array.from(weekGroups.entries()).sort(([a], [b]) => a - b);
   const allDates = schedule.events.map((e) => e.date);
 
+  // Agrupar: ushers en una columna, el resto columnas individuales
+  const usherRoles    = config.roles.filter((r) => r.type === 'usher');
+  const nonUsherRoles = config.roles.filter((r) => r.type !== 'usher');
+  // Columnas visibles de roles: 1 para todos los ushers (si hay) + una por cada otro rol
+  const visibleRoleCols = (usherRoles.length > 0 ? 1 : 0) + nonUsherRoles.length;
+
+  const isPuerta = (role: { name: string }) =>
+    role.name.toLowerCase().includes('puerta');
+
   return (
     <div className="table-wrapper">
       <table className="schedule-table">
@@ -264,7 +273,15 @@ function ScheduleTable({
             <th className="col-sem">Sem.</th>
             <th className="col-day">Día</th>
             <th className="col-date">Fecha</th>
-            {config.roles.map((role) => (
+            {/* Columna agrupada de acomodadores */}
+            {usherRoles.length > 0 && (
+              <th>
+                Acomodadores
+                <span className="th-count"> ({usherRoles.reduce((s, r) => s + r.count, 0)})</span>
+              </th>
+            )}
+            {/* Columnas individuales para el resto de roles */}
+            {nonUsherRoles.map((role) => (
               <th key={role.id}>
                 {role.name}
                 <span className="th-count"> ({role.count})</span>
@@ -278,18 +295,15 @@ function ScheduleTable({
             <Fragment key={week}>
               {events.map((ev, idx) => {
                 const date = fromISO(ev.date);
+                const eventTakenIds = ev.assignments.flatMap((a) => a.personIds).filter(Boolean);
                 return (
                   <tr key={ev.id} className={ev.cancelled ? 'row-cancelled' : ''}>
-                    {/* Celda de semana con rowspan */}
                     {idx === 0 && (
-                      <td rowSpan={events.length} className="cell-week">
-                        {week}
-                      </td>
+                      <td rowSpan={events.length} className="cell-week">{week}</td>
                     )}
 
                     {ev.cancelled ? (
-                      /* Fila cancelada: ocupa día + fecha + todas las columnas de roles */
-                      <td colSpan={2 + config.roles.length} className="cell-cancel">
+                      <td colSpan={2 + visibleRoleCols} className="cell-cancel">
                         <span className="cancel-x">✕</span>
                         <input
                           className="cancel-input"
@@ -303,15 +317,43 @@ function ScheduleTable({
                       <>
                         <td className="cell-day">{getDayShort(date)}</td>
                         <td className="cell-date">{date.getDate()}</td>
-                        {config.roles.map((role) => {
+
+                        {/* Celda única con todos los acomodadores */}
+                        {usherRoles.length > 0 && (
+                          <td className="cell-assignment cell-ushers">
+                            {usherRoles.map((role) => {
+                              const assignment = ev.assignments.find((a) => a.roleId === role.id);
+                              const esPuerta = isPuerta(role);
+                              return Array.from({ length: role.count }, (_, i) => {
+                                const slotValue = assignment?.personIds[i] ?? '';
+                                const takenIds = eventTakenIds.filter((id) => id !== slotValue);
+                                return (
+                                  <PersonSelect
+                                    key={`${role.id}-${i}`}
+                                    value={slotValue}
+                                    people={people}
+                                    role={role}
+                                    takenIds={takenIds}
+                                    schedule={schedule}
+                                    onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
+                                    getPersonName={(id) => {
+                                      const base = getPersonName(id);
+                                      return base && esPuerta ? `${base} (puerta)` : base;
+                                    }}
+                                  />
+                                );
+                              });
+                            })}
+                          </td>
+                        )}
+
+                        {/* Celda individual por cada rol no-usher */}
+                        {nonUsherRoles.map((role) => {
                           const assignment = ev.assignments.find((a) => a.roleId === role.id);
-                          // IDs asignados en este evento (todos los slots, para excluirlos al sugerir)
-                          const eventTakenIds = ev.assignments.flatMap((a) => a.personIds).filter(Boolean);
                           return (
                             <td key={role.id} className="cell-assignment">
                               {Array.from({ length: role.count }, (_, i) => {
                                 const slotValue = assignment?.personIds[i] ?? '';
-                                // takenIds = todos excepto el slot actual (puede reemplazarse a sí mismo)
                                 const takenIds = eventTakenIds.filter((id) => id !== slotValue);
                                 return (
                                   <PersonSelect
@@ -332,7 +374,6 @@ function ScheduleTable({
                       </>
                     )}
 
-                    {/* Acciones por fila */}
                     <td className="cell-row-actions no-print">
                       <button
                         className={`btn-xs ${ev.cancelled ? 'btn-warning' : 'btn-outline'}`}
@@ -353,9 +394,8 @@ function ScheduleTable({
                 );
               })}
 
-              {/* Fila de acción para agregar evento extra */}
               <tr className="row-extra no-print">
-                <td colSpan={3 + config.roles.length + 1}>
+                <td colSpan={3 + visibleRoleCols + 1}>
                   <button
                     className="btn-add-event"
                     onClick={() => onAddExtraEvent(week, allDates)}
