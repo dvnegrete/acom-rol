@@ -338,7 +338,10 @@ function ScheduleTable({
                                     onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
                                     getPersonName={(id) => {
                                       const base = getPersonName(id);
-                                      return base && esPuerta ? `${base} (puerta)` : base;
+                                      if (!base) return base;
+                                      return esPuerta
+                                        ? <>{base} <span className="label-puerta">(puerta)</span></>
+                                        : base;
                                     }}
                                   />
                                 );
@@ -423,7 +426,7 @@ interface PersonSelectProps {
   /** Programa del mes, para calcular conteos de rotación. */
   schedule: MonthSchedule;
   onChange: (id: string) => void;
-  getPersonName: (id: string) => string;
+  getPersonName: (id: string) => React.ReactNode;
 }
 
 function PersonSelect({ value, people, role, takenIds, schedule, onChange, getPersonName }: PersonSelectProps) {
