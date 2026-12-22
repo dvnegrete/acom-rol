@@ -30,16 +30,27 @@ export default function PersonSelect({
 }: PersonSelectProps) {
   const [pickerStyle, setPickerStyle] = useState<CSSProperties | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  /** Personas ya sugeridas en esta casilla, para recorrerlas todas antes de repetir. */
+  const suggestedRef = useRef<{ last: string; ids: string[] }>({ last: '', ids: [] });
 
   const eligible = people.filter((p) => eligibleFor(p, role.type));
   const available = eligible.filter((p) => p.id !== value && !takenIds.includes(p.id));
 
-  /** Sugiere el siguiente candidato usando el algoritmo de rotación. */
+  /** Sugiere el siguiente candidato por rotación, sin repetir hasta agotar la lista. */
   const suggest = () => {
+    // Si la casilla cambió por otra vía (manual, regenerar), el recorrido empieza de nuevo
+    const seen = suggestedRef.current.last === value ? suggestedRef.current.ids : [value];
     const score = (p: Person) => (counts.get(p.id) ?? 0) / p.rotationWeight;
     // Menor score = más prioritario (mismo criterio que generateSchedule)
-    const [next] = available.sort((a, b) => score(a) - score(b));
-    if (next) onChange(next.id);
+    const [unseen] = available
+      .filter((p) => !seen.includes(p.id))
+      .sort((a, b) => score(a) - score(b));
+    // Agotada la lista, se repite el recorrido empezando por la sugerencia más antigua
+    const nextId = unseen?.id ?? seen.find((id) => available.some((p) => p.id === id));
+    if (!nextId) return;
+
+    suggestedRef.current = { last: nextId, ids: [...seen.filter((id) => id !== nextId), nextId] };
+    onChange(nextId);
   };
 
   const openPicker = () => {
@@ -70,7 +81,12 @@ export default function PersonSelect({
       <button
         className="btn-suggest no-print"
         onClick={suggest}
-        title="Sugerir otro (rotación automática)"
+        disabled={available.length === 0}
+        title={
+          available.length === 0
+            ? 'No hay más personas disponibles para este rol'
+            : `Sugerir otro (rotación automática, ${available.length} disponibles)`
+        }
       >
         ⟳
       </button>

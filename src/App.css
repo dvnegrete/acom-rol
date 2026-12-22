@@ -480,6 +480,14 @@ input:focus, select:focus {
   transform: rotate(-30deg);
 }
 
+.btn-suggest:disabled { opacity: .35; cursor: not-allowed; }
+.btn-suggest:disabled:hover {
+  background: none;
+  border-color: transparent;
+  color: var(--text-muted);
+  transform: none;
+}
+
 /* Lista con buscador para elegir persona */
 .person-picker {
   position: absolute;
