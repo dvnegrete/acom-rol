@@ -371,7 +371,7 @@ input:focus, select:focus {
 
 .col-sem     { width: 52px; }
 .col-day     { width: 46px; }
-.col-date    { width: 52px; }
+.col-date    { width: 92px; }
 .col-actions { width: 112px; }
 
 .cell-week {
@@ -382,7 +382,7 @@ input:focus, select:focus {
   font-size: 1.1rem;
 }
 .cell-day  { text-align: center; font-weight: 600; color: var(--text-muted); font-size: .8rem; }
-.cell-date { text-align: center; font-weight: 700; font-size: 1rem; }
+.cell-date { text-align: center; font-weight: 700; font-size: .85rem; white-space: nowrap; }
 
 .cell-assignment {
   text-align: left;
@@ -901,6 +901,7 @@ input:focus, select:focus {
   }
   .schedule-table tr { break-inside: avoid; }
   .schedule-table .cell-day { padding-inline: 0; white-space: nowrap; }
+  .schedule-table .cell-date { padding-inline: 0; font-size: 9pt; }
 
   .cell-week {
     background: var(--week-bg) !important;
@@ -959,7 +960,7 @@ input:focus, select:focus {
 
   /* Columnas angostas; Acomodadores mide lo que su nombre más largo */
   .schedule-table .col-day      { width: 1.3cm; }
-  .schedule-table .col-date     { width: 1.3cm; }
+  .schedule-table .col-date     { width: 1.9cm; }
   .schedule-table .col-role     { width: 3cm; }
   .schedule-table .col-cleaning { width: 2.2cm; }
   .cell-cleaning { vertical-align: middle !important; }

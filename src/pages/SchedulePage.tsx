@@ -6,7 +6,7 @@ import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
 import RowAction, { Icon } from '../components/RowAction';
 import type { RotationHistory } from '../utils';
-import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, normalizeText, toISO, weekStart } from '../utils';
+import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, formatShortDate, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, normalizeText, toISO, weekStart } from '../utils';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -523,7 +523,7 @@ function ScheduleTable({
                     ) : (
                       <>
                         <td className="cell-day">{getDayShort(date)}</td>
-                        <td className="cell-date">{date.getDate()}</td>
+                        <td className="cell-date">{formatShortDate(date)}</td>
 
                         {/* Celda individual por cada rol no-usher */}
                         {nonUsherRoles.map((role) => {

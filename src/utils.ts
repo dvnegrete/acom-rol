@@ -19,6 +19,13 @@ export const fromISO = (s: string) => {
   return new Date(y, m - 1, d);
 };
 
+/** dd/mmm/aa → "04/dic/26" */
+export function formatShortDate(d: Date): string {
+  const day = String(d.getDate()).padStart(2, '0');
+  const month = getMonthName(d.getMonth() + 1).slice(0, 3).toLowerCase();
+  return `${day}/${month}/${String(d.getFullYear()).slice(-2)}`;
+}
+
 /** "4 de diciembre" · "4 al 6 de diciembre" · "30 de diciembre al 2 de enero" */
 export function formatDateRange(start: string, end?: string): string {
   const from = fromISO(start);
