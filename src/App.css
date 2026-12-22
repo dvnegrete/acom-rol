@@ -314,6 +314,9 @@ input:focus, select:focus {
   gap: .75rem;
 }
 .schedule-header h2 { margin: 0; }
+.month-nav { display: flex; gap: .25rem; margin-right: .5rem; }
+.month-nav button { padding-inline: .7rem; }
+.month-nav button:disabled { opacity: .4; cursor: not-allowed; }
 /* En computadora la barra queda fija bajo el encabezado (58px) para poder
    guardar desde cualquier parte del programa */
 @media screen and (min-width: 1024px) {
@@ -629,6 +632,8 @@ input:focus, select:focus {
 @media screen and (min-width: 1024px) and (max-width: 1160px) {
   .schedule-document { padding: 1rem; }
   .person-btn { white-space: normal; }
+  /* La pestaña activa ya dice «Programación»; así los botones caben en una línea */
+  .schedule-header h2 { display: none; }
 }
 
 /* Persona resaltada en todo el programa (solo en pantalla) */
@@ -954,6 +959,7 @@ input:focus, select:focus {
   border-radius: var(--radius);
 }
 .empty-state strong { color: var(--text); }
+.empty-state button { margin-top: 1rem; }
 
 /* ═══════════════════════════════════════════════════════════════
    Print

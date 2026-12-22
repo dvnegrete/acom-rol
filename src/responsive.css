@@ -192,6 +192,8 @@
 
   .schedule-controls { width: 100%; }
   .schedule-controls > * { flex: 1 1 auto; }
+  .month-nav { flex-basis: 100%; margin-right: 0; }
+  .month-nav select { flex: 1; }
   .actions .btn-lg { width: 100%; }
 
   /* ── Formularios ───────────────────────────────────────────── */

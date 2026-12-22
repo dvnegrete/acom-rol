@@ -1,7 +1,6 @@
 import { useState, useEffect, Fragment } from 'react';
-import type { AppConfig, Assignment, CleaningConfig, MonthSchedule, ScheduleEvent, Person } from '../types';
+import type { AppConfig, Assignment, CleaningConfig, MonthSchedule, Period, ScheduleEvent, Person } from '../types';
 import { configDB, schedulesDB, personsDB } from '../db';
-import NumberInput from '../components/NumberInput';
 import EventDialog from '../components/EventDialog';
 import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
@@ -11,6 +10,10 @@ import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDa
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+const MIN_YEAR = 2020;
+const MAX_YEAR = 2035;
+const YEARS = Array.from({ length: MAX_YEAR - MIN_YEAR + 1 }, (_, i) => MIN_YEAR + i);
 
 /** Meses anteriores que se consideran para continuar la rotación. */
 const HISTORY_MONTHS = 3;
@@ -43,17 +46,21 @@ const slotLabel = (roleName: string) => {
 };
 
 interface SchedulePageProps {
+  period: Period;
+  onPeriodChange: (period: Period) => void;
   /** Informa si hay cambios sin guardar, para avisar antes de salir. */
   onDirtyChange: (dirty: boolean) => void;
 }
 
-export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
-  const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
-  const [config, setConfig] = useState<AppConfig | null>(null);
+export default function SchedulePage({ period, onPeriodChange, onDirtyChange }: SchedulePageProps) {
+  const { year, month } = period;
+  /** undefined = todavía se está leyendo. */
+  const [config, setConfig] = useState<AppConfig | null>();
   const [people, setPeople] = useState<Person[]>([]);
+  /** null = el mes no tiene programa. */
   const [schedule, setSchedule] = useState<MonthSchedule | null>(null);
+  /** Ya se leyó algún mes; antes de eso no se sabe si existe programa. */
+  const [loaded, setLoaded] = useState(false);
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<RotationHistory>(EMPTY_HISTORY);
   /** Formulario de evento abierto; `id` indica el evento que se edita. */
@@ -82,6 +89,25 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     setSaved(true);
   };
 
+  // El programa del mes elegido se abre solo
+  useEffect(() => {
+    let current = true;
+    Promise.all([schedulesDB.get(scheduleId), loadHistory(year, month)])
+      .then(([existing, hist]) => {
+        if (!current) return; // Se cambió de mes antes de terminar de leer
+        if (existing) show(existing, hist);
+        else {
+          setSchedule(null);
+          setHighlightedId('');
+        }
+        setLoaded(true);
+      })
+      .catch(() => {
+        if (current) alert('No se pudo leer el programa guardado en este navegador.');
+      });
+    return () => { current = false; };
+  }, [scheduleId, year, month]);
+
   const confirmDiscard = () =>
     !dirty ||
     confirm(
@@ -97,17 +123,14 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       alert('Configura al menos un día de evento en Configuración.');
       return;
     }
-    const isShown = schedule?.id === scheduleId;
-    // Si es el mismo mes, la confirmación de regenerar ya cubre los cambios sin guardar
-    if (!isShown && !confirmDiscard()) return;
-
-    const existing = await schedulesDB.get(scheduleId);
+    // Pudo crearse en otra ventana después de abrir esta
+    const existing = schedule ?? await schedulesDB.get(scheduleId);
     const hist = await loadHistory(year, month);
     if (
-      (existing || isShown) &&
+      existing &&
       !confirm('Ya existe un programa para este mes. ¿Regenerar? Se reemplazará el programa guardado y se perderán sus cambios. Se conservan el título de la hoja, los eventos especiales y los títulos de discurso.')
     ) {
-      if (existing && !isShown) show(existing, hist);
+      if (!schedule) show(existing, hist);
       return;
     }
 
@@ -116,9 +139,8 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       newSched.events = assignCleaning(newSched.events, config.cleaning, hist.lastCleaning);
     }
     // Lo capturado a mano que no depende del reparto se conserva
-    const replaced = isShown ? schedule : existing;
-    const previous = replaced?.events ?? [];
-    newSched.title = replaced?.title;
+    const previous = existing?.events ?? [];
+    newSched.title = existing?.title;
     const talks = new Map(
       previous
         .filter((ev) => !ev.name)
@@ -132,14 +154,19 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     await persist(newSched);
   };
 
-  const load = async () => {
-    const existing = await schedulesDB.get(scheduleId);
-    if (!existing) {
-      alert('No hay programa guardado para este mes. Usa "Generar".');
-      return;
-    }
+  /** Cambia de mes; new Date ajusta el año al pasar de diciembre o de enero. */
+  const goTo = (nextYear: number, nextMonth: number) => {
     if (!confirmDiscard()) return;
-    show(existing, await loadHistory(year, month));
+    const next = new Date(nextYear, nextMonth - 1, 1);
+    onPeriodChange({ year: next.getFullYear(), month: next.getMonth() + 1 });
+  };
+
+  /** Vuelve a la última versión guardada del mes. */
+  const discard = async () => {
+    if (!confirm('¿Descartar los cambios y volver a la última versión guardada?')) return;
+    const existing = await schedulesDB.get(scheduleId);
+    if (existing) show(existing, history);
+    else setSchedule(null);
   };
 
   const persist = async (sched: MonthSchedule) => {
@@ -341,33 +368,61 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       <div className="schedule-header no-print">
         <h2>Programación</h2>
         <div className="schedule-controls">
-          <select value={month} onChange={(e) => setMonth(Number(e.target.value))}>
-            {MONTHS.map((m) => (
-              <option key={m} value={m}>{MONTH_SHORT[m - 1]}</option>
-            ))}
-          </select>
-          <NumberInput
-            value={year}
-            min={2020}
-            max={2035}
-            style={{ width: 80 }}
-            onChange={setYear}
-          />
-          <button className="btn-primary" onClick={generate}>
-            Generar
-          </button>
-          <button className="btn-secondary" onClick={load}>
-            Cargar
-          </button>
-          {schedule && (
+          <div className="month-nav">
+            <button
+              className="btn-secondary"
+              aria-label="Mes anterior"
+              title="Mes anterior"
+              disabled={year === MIN_YEAR && month === 1}
+              onClick={() => goTo(year, month - 1)}
+            >
+              ‹
+            </button>
+            <select aria-label="Mes" value={month} onChange={(e) => goTo(year, Number(e.target.value))}>
+              {MONTHS.map((m) => (
+                <option key={m} value={m}>{MONTH_SHORT[m - 1]}</option>
+              ))}
+            </select>
+            <select aria-label="Año" value={year} onChange={(e) => goTo(Number(e.target.value), month)}>
+              {YEARS.map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
+            </select>
+            <button
+              className="btn-secondary"
+              aria-label="Mes siguiente"
+              title="Mes siguiente"
+              disabled={year === MAX_YEAR && month === 12}
+              onClick={() => goTo(year, month + 1)}
+            >
+              ›
+            </button>
+          </div>
+          {schedule && config && (
             <>
               <button
-                className={saved ? 'btn-secondary btn-saved' : 'btn-secondary'}
+                className={saved ? 'btn-secondary btn-saved' : 'btn-primary'}
                 onClick={() => persist(schedule)}
               >
                 {saved ? '✓ Guardado' : 'Guardar'}
               </button>
-              {config?.cleaning?.enabled && (
+              {dirty && (
+                <button
+                  className="btn-secondary"
+                  onClick={discard}
+                  title="Volver a la última versión guardada"
+                >
+                  Descartar
+                </button>
+              )}
+              <button
+                className="btn-secondary"
+                onClick={generate}
+                title="Repartir de nuevo a todas las personas del mes"
+              >
+                Regenerar
+              </button>
+              {config.cleaning?.enabled && (
                 <button
                   className="btn-secondary"
                   onClick={reassignCleaning}
@@ -449,9 +504,24 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
             </div>
           )}
         </div>
-      ) : (
+      ) : loaded && config !== undefined && (
         <div className="empty-state no-print">
-          <p>Selecciona un mes y haz clic en <strong>Generar</strong> para crear el programa.</p>
+          {config ? (
+            <>
+              <p>
+                No existe un programa para{' '}
+                <strong>{getMonthName(month).toLowerCase()} de {year}</strong>.
+              </p>
+              <button className="btn-primary btn-lg" onClick={generate}>
+                Generar programa de {getMonthName(month).toLowerCase()}
+              </button>
+            </>
+          ) : (
+            <p>
+              Antes de crear un programa, revisa los días y puestos en la pestaña{' '}
+              <strong>Configuración</strong> y guárdalos.
+            </p>
+          )}
         </div>
       )}
     </div>

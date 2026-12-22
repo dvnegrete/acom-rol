@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import ConfigPage from './pages/ConfigPage';
 import PeoplePage from './pages/PeoplePage';
 import SchedulePage from './pages/SchedulePage';
+import type { Period } from './types';
 import { useTheme } from './theme';
 import './App.css';
 import './responsive.css';
@@ -21,6 +22,11 @@ const MOON_ICON = 'M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z';
 export default function App() {
   const [tab, setTab] = useState<Tab>('schedule');
   const [dirty, setDirty] = useState(false);
+  // Vive aquí para volver al mismo mes después de pasar por otra pestaña
+  const [period, setPeriod] = useState<Period>(() => {
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  });
   const { theme, toggleTheme } = useTheme();
   const themeLabel = theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
 
@@ -71,7 +77,9 @@ export default function App() {
       </header>
 
       <main className="app-main">
-        {tab === 'schedule' && <SchedulePage onDirtyChange={setDirty} />}
+        {tab === 'schedule' && (
+          <SchedulePage period={period} onPeriodChange={setPeriod} onDirtyChange={setDirty} />
+        )}
         {tab === 'people' && <PeoplePage />}
         {tab === 'config' && <ConfigPage />}
       </main>

@@ -91,6 +91,12 @@ export interface ScheduleEvent {
   cleaning?: number[];
 }
 
+/** Mes que se está viendo en Programación. */
+export interface Period {
+  year: number;
+  month: number; // 1–12
+}
+
 export interface MonthSchedule {
   id: string; // "YYYY-MM"
   year: number;
