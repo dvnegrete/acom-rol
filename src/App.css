@@ -449,6 +449,18 @@ input:focus, select:focus {
 
 .cell-row-actions { text-align: center; white-space: nowrap; }
 
+/* Evento especial (uno o varios días) */
+.schedule-table tbody .row-special td.cell-special {
+  background: #fef3c7;
+  color: #78350f;
+  padding: 1rem;
+  text-align: center;
+  font-size: 1.2rem;
+  line-height: 1.35;
+}
+.special-date { font-weight: 500; margin-right: 1rem; }
+.special-name { font-weight: 700; overflow-wrap: anywhere; }
+
 /* Fila "agregar evento extra" */
 .row-extra td {
   padding: .2rem .5rem !important;
@@ -886,6 +898,14 @@ input:focus, select:focus {
   }
   .cell-assignment:not(.cell-ushers) .person-btn {
     text-align: center;
+  }
+
+  .schedule-table tbody .row-special td.cell-special {
+    padding: .6rem .5rem;
+    font-size: 13pt;
+    color: #000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 
   .cancel-input { display: none; }
