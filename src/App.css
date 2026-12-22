@@ -864,14 +864,14 @@ input:focus, select:focus {
     border-radius: 0;
   }
 
-  /* Título compacto */
+  /* Título */
   .schedule-title {
     margin-bottom: .4rem;
     padding-bottom: .3rem;
     border-bottom: 1.5px solid var(--print-text);
   }
-  .schedule-label { font-size: 6pt; letter-spacing: .08em; }
-  .schedule-month { font-size: 11pt; color: var(--print-text); }
+  .schedule-label { font-size: 22pt; line-height: 1.2; letter-spacing: .04em; color: var(--print-text); }
+  .schedule-month { font-size: 14pt; color: var(--print-text); }
 
   /* Tabla: ancho según el contenido, fuente pequeña */
   .table-wrapper { overflow: visible; }
@@ -889,8 +889,8 @@ input:focus, select:focus {
     color: var(--text-inverse) !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-    padding: .2rem .3rem;
-    font-size: 6.5pt;
+    padding: .3rem .15rem;
+    font-size: 9pt;
     letter-spacing: .02em;
     white-space: normal;
   }
@@ -924,7 +924,7 @@ input:focus, select:focus {
     display: block;
     border: none;
     padding: 0;
-    font-size: 10pt;
+    font-size: 9pt;
     max-width: 100%;
     white-space: normal;
     overflow-wrap: anywhere; /* baja por palabras; solo corta si una sola no cabe */
@@ -965,7 +965,7 @@ input:focus, select:focus {
   .cell-cleaning { vertical-align: middle !important; }
   /* Un texto largo de evento baja de línea; no ensancha la tabla */
   .cell-special, .cell-cancel { max-width: 0; }
-  .cleaning-print-text { display: block; font-size: 10pt; line-height: 1.25; }
+  .cleaning-print-text { display: block; font-size: 9pt; line-height: 1.25; }
   .cleaning-print-text span { display: block; }
 
   .slot-label { font-size: 7pt; }

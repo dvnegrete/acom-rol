@@ -342,7 +342,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       {schedule && config ? (
         <div className="schedule-document">
           <div className="schedule-title">
-            <p className="schedule-label">Programa - {schedule.year}</p>
+            <p className="schedule-label">Programa {schedule.year}</p>
             <p className="schedule-month">
               {getMonthName(schedule.month).toUpperCase()} {schedule.year}
             </p>
