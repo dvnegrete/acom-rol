@@ -1,6 +1,7 @@
 import { useState, useEffect, Fragment } from 'react';
 import type { AppConfig, Assignment, CleaningConfig, MonthSchedule, ScheduleEvent, Person } from '../types';
 import { configDB, schedulesDB, personsDB } from '../db';
+import NumberInput from '../components/NumberInput';
 import EventDialog from '../components/EventDialog';
 import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
@@ -342,13 +343,12 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
               <option key={m} value={m}>{MONTH_SHORT[m - 1]}</option>
             ))}
           </select>
-          <input
-            type="number"
+          <NumberInput
             value={year}
             min={2020}
             max={2035}
             style={{ width: 80 }}
-            onChange={(e) => setYear(Number(e.target.value))}
+            onChange={setYear}
           />
           <button className="btn-primary" onClick={generate}>
             Generar

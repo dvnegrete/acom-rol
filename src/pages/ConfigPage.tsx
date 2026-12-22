@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import type { AppConfig, CleaningConfig, RoleConfig, RoleType } from '../types';
 import { DEFAULT_CLEANING } from '../types';
 import { configDB } from '../db';
+import NumberInput from '../components/NumberInput';
 
 const DEFAULT_CONFIG: AppConfig = {
   eventDays: [0, 3], // Domingo y Miércoles
@@ -23,7 +24,11 @@ const ROLE_LABELS: Record<RoleType, string> = {
 
 const MAX_GROUPS = 50;
 
-const clamp = (value: number, max: number) => Math.min(Math.max(Math.trunc(value) || 1, 1), max);
+/** No pueden limpiar juntos más grupos de los que existen. */
+const normalizeCleaning = (c: CleaningConfig): CleaningConfig => ({
+  ...c,
+  groupsPerTurn: Math.min(c.groupsPerTurn, c.groupCount),
+});
 
 /** Describe con palabras cómo quedarían los primeros turnos de limpieza. */
 function cleaningExample({ groupCount, groupsPerTurn, frequency }: CleaningConfig): string {
@@ -91,17 +96,21 @@ export default function ConfigPage() {
       roles: prev.roles.map((r) => (r.id === id ? { ...r, [field]: value } : r)),
     }));
 
-  const cleaning = config.cleaning ?? DEFAULT_CLEANING;
+  const cleaning = normalizeCleaning(config.cleaning ?? DEFAULT_CLEANING);
 
-  const updateCleaning = (changes: Partial<CleaningConfig>) => {
-    const next = { ...cleaning, ...changes };
-    next.groupCount = clamp(next.groupCount, MAX_GROUPS);
-    next.groupsPerTurn = clamp(next.groupsPerTurn, next.groupCount);
-    setConfig((prev) => ({ ...prev, cleaning: next }));
-  };
+  // Sin normalizar aquí: al escribir «12» se pasa por «1» y se perderían los grupos por turno
+  const updateCleaning = (changes: Partial<CleaningConfig>) =>
+    setConfig((prev) => ({
+      ...prev,
+      cleaning: { ...(prev.cleaning ?? DEFAULT_CLEANING), ...changes },
+    }));
 
   const save = async () => {
-    await configDB.put(config);
+    const next = config.cleaning
+      ? { ...config, cleaning: normalizeCleaning(config.cleaning) }
+      : config;
+    setConfig(next);
+    await configDB.put(next);
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   };
@@ -167,13 +176,12 @@ export default function ConfigPage() {
                       </select>
                     </td>
                     <td>
-                      <input
-                        type="number"
+                      <NumberInput
                         min={1}
                         max={10}
                         value={role.count}
                         style={{ width: 64 }}
-                        onChange={(e) => updateRole(role.id, 'count', Number(e.target.value))}
+                        onChange={(count) => updateRole(role.id, 'count', count)}
                       />
                     </td>
                     <td>
@@ -221,13 +229,12 @@ export default function ConfigPage() {
               <option value="supervisor">Presidente</option>
               <option value="assistant">Lector</option>
             </select>
-            <input
-              type="number"
+            <NumberInput
               min={1}
               max={10}
               value={newRole.count ?? 2}
               style={{ width: 70 }}
-              onChange={(e) => setNewRole((p) => ({ ...p, count: Number(e.target.value) }))}
+              onChange={(count) => setNewRole((p) => ({ ...p, count }))}
             />
             <button className="btn-primary" onClick={addRole}>
               Agregar
@@ -256,24 +263,22 @@ export default function ConfigPage() {
           <div className="cleaning-options">
             <div className="form-group">
               <label htmlFor="cleaning-count">¿Cuántos grupos hay en total?</label>
-              <input
+              <NumberInput
                 id="cleaning-count"
-                type="number"
                 min={1}
                 max={MAX_GROUPS}
                 value={cleaning.groupCount}
-                onChange={(e) => updateCleaning({ groupCount: Number(e.target.value) })}
+                onChange={(groupCount) => updateCleaning({ groupCount })}
               />
             </div>
             <div className="form-group">
               <label htmlFor="cleaning-per-turn">¿Cuántos grupos limpian juntos?</label>
-              <input
+              <NumberInput
                 id="cleaning-per-turn"
-                type="number"
                 min={1}
                 max={cleaning.groupCount}
                 value={cleaning.groupsPerTurn}
-                onChange={(e) => updateCleaning({ groupsPerTurn: Number(e.target.value) })}
+                onChange={(groupsPerTurn) => updateCleaning({ groupsPerTurn })}
               />
             </div>
             <fieldset className="cleaning-frequency">
