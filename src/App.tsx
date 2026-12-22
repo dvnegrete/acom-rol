@@ -4,6 +4,7 @@ import PeoplePage from './pages/PeoplePage';
 import SchedulePage from './pages/SchedulePage';
 import { useTheme } from './theme';
 import './App.css';
+import './responsive.css';
 
 type Tab = 'schedule' | 'people' | 'config';
 

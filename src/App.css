@@ -73,14 +73,6 @@
 }
 .theme-toggle:hover { background: var(--bg); color: var(--text); }
 
-/* En pantallas angostas el encabezado se compacta para que quepa el botón de tema */
-@media screen and (max-width: 560px) {
-  .header-inner { padding: 0 .5rem; gap: .35rem; }
-  .app-logo { font-size: 1rem; }
-  .app-nav { min-width: 0; gap: 0; overflow-x: auto; }
-  .app-nav button { padding: .375rem .3rem; font-size: .75rem; }
-}
-
 .app-main {
   flex: 1;
   max-width: 1280px;

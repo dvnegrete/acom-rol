@@ -1,0 +1,238 @@
+/* ═══════════════════════════════════════════════════════════════
+   Celular y tableta.
+
+   Todo va dentro de "screen" a propósito: la hoja impresa es más
+   angosta que estos límites y no debe tomar nada de aquí.
+
+   - Hasta 1023px: controles para el dedo y programa en tarjetas.
+   - Hasta 767px:  encabezado en dos líneas, formularios en una
+                   columna y tablas de datos en tarjetas.
+═══════════════════════════════════════════════════════════════ */
+
+@media screen and (max-width: 1023px) {
+  /* ── Controles ─────────────────────────────────────────────── */
+  /* Con menos de 16px, iOS amplía la página al enfocar un campo */
+  input,
+  select,
+  .schedule-title-input,
+  .cancel-input,
+  .cleaning-select { font-size: 16px; }
+
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger,
+  .btn-outline,
+  .btn-add-event,
+  .filter-pill { min-height: 40px; }
+
+  .btn-outline { display: inline-flex; align-items: center; }
+  .app-nav button { min-height: 40px; }
+  .theme-toggle { padding: .75rem; }
+  .row-action { width: 40px; height: 40px; }
+  .inline-check, .fn-check, .day-check { min-height: 40px; }
+  .inline-check input, .fn-check input[type='checkbox'] { flex-shrink: 0; width: 20px; height: 20px; }
+
+  /* ── Programa: cada reunión es una tarjeta ─────────────────── */
+  .schedule-document { padding: 1rem; }
+  .table-wrapper { overflow: visible; }
+  .actions-legend { justify-content: flex-start; }
+
+  .schedule-table,
+  .schedule-table tbody { display: block; }
+  .schedule-table thead { display: none; }
+
+  .schedule-table tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: .75rem;
+    background: var(--card);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .schedule-table tbody tr:nth-child(n) td {
+    border: none;
+    background: transparent;
+  }
+
+  /* La fila del discurso continúa la tarjeta de su reunión */
+  .schedule-table tbody tr:has(+ .row-talk) {
+    border-bottom: none;
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .schedule-table tbody tr.row-talk {
+    margin-top: 0;
+    border-top: none;
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+
+  /* Orden: semana, fecha con sus acciones y después los puestos */
+  .schedule-table .cell-week {
+    order: -3;
+    flex: 0 0 100%;
+    padding: .3rem .75rem;
+    text-align: left;
+    font-size: .85rem;
+    background: var(--week-bg) !important;
+  }
+  .cell-week::before { content: 'Semana '; }
+  .schedule-table .cell-day,
+  .schedule-table .cell-date,
+  .schedule-table .cell-special,
+  .schedule-table .cell-cancel { order: -2; }
+  .schedule-table .cell-day { padding: .5rem 0 .5rem .75rem; font-size: 1rem; }
+  .schedule-table .cell-date { padding: .5rem; font-size: 1rem; }
+  .schedule-table .cell-row-actions { order: -1; margin-left: auto; padding: .4rem .5rem; }
+  .row-actions { min-width: 0; flex-wrap: nowrap; }
+
+  .schedule-table .cell-assignment,
+  .schedule-table .cell-cleaning {
+    flex: 0 0 100%;
+    display: grid;
+    grid-template-columns: 6.75rem minmax(0, 1fr);
+    align-items: center;
+    padding: .25rem .5rem .25rem .75rem !important;
+    border-top: 1px solid var(--border) !important;
+    text-align: left;
+  }
+  .schedule-table td[data-label]::before {
+    content: attr(data-label);
+    grid-row: 1 / span 50; /* a la izquierda de todas las casillas */
+    align-self: start;
+    padding: .65rem .5rem .65rem 0;
+    font-size: .73rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+  .schedule-table td[data-label] > * { grid-column: 2; }
+
+  /* El nombre completo baja de línea en vez de cortarse */
+  .person-btn { min-height: 40px; font-size: .95rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+  .btn-suggest { width: 40px; height: 40px; font-size: 1.1rem; }
+
+  .schedule-table .cell-talk { flex: 1; min-width: 0; padding: .5rem .5rem .5rem .75rem; }
+  .talk-title { flex-direction: column; align-items: stretch; gap: .25rem; }
+  .talk-input { flex: none; width: 100%; }
+
+  .schedule-table .cell-special,
+  .schedule-table .cell-cancel { flex: 1; min-width: 0; }
+  .schedule-table tbody .row-special td.cell-special { padding: .75rem; text-align: left; font-size: 1.05rem; }
+  .special-date { display: block; margin: 0; font-size: .9rem; }
+  .cell-cancel { display: flex; align-items: center; }
+  .cancel-input { flex: 1; min-width: 0; width: auto; }
+
+  /* El color de la fila cubre la tarjeta completa */
+  .schedule-table tbody .row-highlighted,
+  .schedule-table tbody .row-special {
+    background: var(--event-bg);
+    border-left: 4px solid var(--event-border);
+  }
+  .schedule-table tbody .row-highlighted td.cell-day,
+  .schedule-table tbody .row-special td.cell-special { border-left: none; }
+  .schedule-table tbody .row-cancelled { background: var(--cancelled-bg); }
+  .schedule-table .row-highlighted td[data-label]::before { color: var(--event-text); }
+
+  .schedule-table tbody .row-extra { border-style: dashed; }
+  .schedule-table .row-extra td { flex: 1; padding: 0 !important; border: none !important; }
+  .btn-add-event { width: 100%; opacity: 1; font-size: .875rem; }
+
+  /* ── Lista de personas ─────────────────────────────────────── */
+  /* Fija arriba y de media pantalla: el teclado no la tapa.
+     !important porque la posición junto a la casilla va en línea. */
+  .person-picker {
+    position: fixed !important;
+    top: .5rem !important;
+    left: .5rem !important;
+    right: .5rem;
+    width: auto !important;
+    max-width: 480px;
+    height: auto !important;
+    max-height: 50vh !important;
+    max-height: 50dvh !important;
+    margin-inline: auto;
+    transform: none !important;
+    box-shadow: 0 0 0 100vmax var(--backdrop);
+  }
+  .person-picker-list { overscroll-behavior: contain; }
+  .person-picker-option { min-height: 42px; font-size: 1rem; }
+
+  .event-dialog { max-height: calc(100dvh - 1rem); overflow: auto; }
+}
+
+@media screen and (max-width: 767px) {
+  /* ── Encabezado ────────────────────────────────────────────── */
+  /* Al desplazarse solo quedan fijas las pestañas */
+  .app-header { top: -44px; }
+  .header-inner { flex-wrap: wrap; height: auto; padding: 0 .75rem; gap: 0; }
+  .app-logo { line-height: 44px; }
+  .theme-toggle { margin-right: -.5rem; }
+  .app-nav { order: 1; flex: 0 0 100%; padding-bottom: .4rem; }
+  .app-nav button { flex: 1; padding: .375rem .25rem; }
+
+  /* ── Página ────────────────────────────────────────────────── */
+  .app-main { padding: .75rem; }
+  .page { gap: 1rem; }
+  .card { padding: 1rem; }
+  .schedule-document { padding: 1rem .75rem; }
+
+  .schedule-controls { width: 100%; }
+  .schedule-controls > * { flex: 1 1 auto; }
+  .actions .btn-lg { width: 100%; }
+
+  /* ── Formularios ───────────────────────────────────────────── */
+  .person-form-grid,
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .functions-fieldset { grid-column: auto; min-width: 0; }
+  .form-row > input:not([type='number']) { flex: 1 1 100%; }
+  .form-row > select,
+  .form-row > button { flex: 1; }
+  .form-actions > * { flex: 1; }
+  .event-dialog { width: calc(100vw - 1rem); padding: 1rem; }
+
+  /* ── Tablas de datos en tarjetas ───────────────────────────── */
+  .data-table,
+  .data-table tbody { display: block; }
+  .data-table thead { display: none; }
+  .data-table tr {
+    display: grid;
+    align-items: center;
+    gap: .5rem;
+    margin-top: .75rem;
+    padding: .75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .data-table td { padding: 0; border: none; min-width: 0; overflow-wrap: anywhere; }
+  .data-table tr:hover td { background: none; }
+  .data-table td:last-child { grid-column: 1 / -1; display: flex; gap: .5rem; }
+  .data-table td:last-child button { flex: 1; margin: 0; }
+
+  /* Personas: nombre y estado, jerarquía y rotación, funciones, acciones */
+  .people-table tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .people-table .cell-name { font-size: 1rem; }
+  .people-table td:nth-child(5) { grid-area: 1 / 2; }
+  .people-table td:nth-child(2) { grid-area: 2 / 1; }
+  .people-table .cell-rotation { grid-area: 2 / 2; }
+  .people-table .cell-fn-checks { grid-column: 1 / -1; justify-content: space-between; }
+  .fn-inline { gap: .4rem; min-height: 40px; }
+  .fn-inline input[type='checkbox'] { width: 20px; height: 20px; }
+  .fn-inline::after { content: attr(data-label); font-size: .85rem; color: var(--text-muted); }
+  .people-table .row-no-fn,
+  .people-table .row-no-fn:hover { background: var(--warning-bg); }
+  .people-table .row-no-fn td { background: none !important; }
+
+  /* Puestos: nombre, tipo y cantidad, acciones */
+  .roles-table tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .roles-table td:first-child { grid-column: 1 / -1; font-weight: 500; }
+  .roles-table td:first-child input,
+  .roles-table td select { width: 100%; }
+  .roles-table td:nth-child(3)::before {
+    content: 'Personas: ';
+    font-size: .85rem;
+    color: var(--text-muted);
+  }
+}

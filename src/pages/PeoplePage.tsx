@@ -413,7 +413,7 @@ export default function PeoplePage() {
         {people.length === 0 ? (
           <p className="empty" style={{ marginTop: '1rem' }}>No hay personas registradas.</p>
         ) : (
-          <table className="data-table" style={{ marginTop: '0.5rem' }}>
+          <table className="data-table people-table" style={{ marginTop: '0.5rem' }}>
             <thead>
               <tr>
                 <th>Nombre</th>
@@ -444,15 +444,15 @@ export default function PeoplePage() {
                     </td>
                     {/* Funciones editables inline */}
                     <td className="cell-fn-checks">
-                      <label className="fn-inline" title="Acomodador">
+                      <label className="fn-inline" title="Acomodador" data-label="Acom.">
                         <input type="checkbox" checked={p.canBeUsher}
                           onChange={() => toggleFunction(p, 'canBeUsher')} />
                       </label>
-                      <label className="fn-inline" title="Presidente">
+                      <label className="fn-inline" title="Presidente" data-label="Pres.">
                         <input type="checkbox" checked={p.canBePresidente}
                           onChange={() => toggleFunction(p, 'canBePresidente')} />
                       </label>
-                      <label className="fn-inline" title="Lector">
+                      <label className="fn-inline" title="Lector" data-label="Lect.">
                         <input type="checkbox" checked={p.canBeLector}
                           onChange={() => toggleFunction(p, 'canBeLector')} />
                       </label>

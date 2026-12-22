@@ -592,7 +592,7 @@ function ScheduleTable({
                           {nonUsherRoles.map((role) => {
                             const assignment = ev.assignments.find((a) => a.roleId === role.id);
                             return (
-                              <td key={role.id} className="cell-assignment">
+                              <td key={role.id} className="cell-assignment" data-label={role.name}>
                                 {Array.from({ length: role.count }, (_, i) => {
                                   const slotValue = assignment?.personIds[i] ?? '';
                                   const takenIds = eventTakenIds.filter((id) => id !== slotValue);
@@ -618,7 +618,7 @@ function ScheduleTable({
 
                           {/* Celda única con todos los acomodadores */}
                           {usherRoles.length > 0 && (
-                            <td className="cell-assignment cell-ushers">
+                            <td className="cell-assignment cell-ushers" data-label="Acomodadores">
                               {usherRoles.map((role) => {
                                 const assignment = ev.assignments.find((a) => a.roleId === role.id);
                                 const label = slotLabel(role.name);
@@ -652,7 +652,7 @@ function ScheduleTable({
                           )}
 
                           {cleaning && (
-                            <td className="cell-cleaning">
+                            <td className="cell-cleaning" data-label="Limpieza">
                               <CleaningCell
                                 value={ev.cleaning ?? []}
                                 cleaning={cleaning}

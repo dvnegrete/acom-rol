@@ -136,7 +136,7 @@ export default function ConfigPage() {
           aparece junto a la persona en el programa.
         </p>
 
-        <table className="data-table">
+        <table className="data-table roles-table">
           <thead>
             <tr>
               <th>Nombre del Puesto</th>
