@@ -101,7 +101,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     const hist = await loadHistory(year, month);
     if (
       (existing || isShown) &&
-      !confirm('Ya existe un programa para este mes. ¿Regenerar? Se reemplazará el programa guardado y se perderán sus cambios. Los eventos especiales se conservan.')
+      !confirm('Ya existe un programa para este mes. ¿Regenerar? Se reemplazará el programa guardado y se perderán sus cambios. Se conservan los eventos especiales y los títulos de discurso.')
     ) {
       if (existing && !isShown) show(existing, hist);
       return;
@@ -111,8 +111,13 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     if (config.cleaning?.enabled) {
       newSched.events = assignCleaning(newSched.events, config.cleaning, hist.lastCleaning);
     }
-    const specials = (isShown ? schedule : existing)?.events.filter((ev) => ev.name) ?? [];
-    newSched.events = sortEvents([...newSched.events, ...specials]);
+    // Lo capturado a mano que no depende del reparto se conserva
+    const previous = (isShown ? schedule : existing)?.events ?? [];
+    const talkTitles = new Map(previous.map((ev) => [ev.date, ev.talkTitle] as const).filter(([, t]) => t));
+    newSched.events = sortEvents([
+      ...newSched.events.map((ev) => ({ ...ev, talkTitle: talkTitles.get(ev.date) })),
+      ...previous.filter((ev) => ev.name),
+    ]);
     show(newSched, hist);
     await persist(newSched);
   };
