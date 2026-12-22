@@ -88,7 +88,10 @@
   --cancelled-bg: var(--red-50);
   --cancelled-bg-print: var(--red-100);
 
-  /* Eventos especiales */
+  /* Título del discurso */
+  --talk-bg: var(--blue-100);
+
+  /* Eventos especiales y reuniones resaltadas */
   --event-bg: var(--violet-50);
   --event-border: var(--violet-500);
   --event-text: var(--violet-800);
