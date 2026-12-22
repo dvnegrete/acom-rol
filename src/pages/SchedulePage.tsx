@@ -194,6 +194,19 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     setSaved(false);
   };
 
+  const toggleHighlighted = (eventId: string) => {
+    setSchedule((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        events: prev.events.map((ev) =>
+          ev.id === eventId ? { ...ev, highlighted: !ev.highlighted } : ev
+        ),
+      };
+    });
+    setSaved(false);
+  };
+
   const updateCancelMessage = (eventId: string, msg: string) => {
     setSchedule((prev) => {
       if (!prev) return prev;
@@ -216,7 +229,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
   const openEditEvent = (ev: ScheduleEvent) =>
     setEventForm({ id: ev.id, initial: { name: ev.name ?? '', date: ev.date, endDate: ev.endDate } });
 
-  const submitEvent = ({ name, date, endDate }: EventFormData) => {
+  const submitEvent = ({ name, date, endDate, highlighted }: EventFormData) => {
     if (!schedule || !config || !eventForm) return;
     const event: ScheduleEvent = {
       id: eventForm.id ?? `ev-extra-${Date.now()}`,
@@ -226,6 +239,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       ...(name
         ? { name, endDate, assignments: [] }
         : {
+            highlighted,
             assignments: config.roles.map((role) => ({
               roleId: role.id,
               personIds: Array(role.count).fill(''),
@@ -333,6 +347,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
             onUpdateAssignment={updateAssignment}
             onUpdateCleaning={updateCleaning}
             onToggleCancelled={toggleCancelled}
+            onToggleHighlighted={toggleHighlighted}
             onUpdateCancelMessage={updateCancelMessage}
             onAddEvent={openNewEvent}
             onEditEvent={openEditEvent}
@@ -386,6 +401,7 @@ interface TableProps {
   onUpdateAssignment: (eventId: string, roleId: string, idx: number, personId: string) => void;
   onUpdateCleaning: (eventId: string, idx: number, group: number) => void;
   onToggleCancelled: (eventId: string) => void;
+  onToggleHighlighted: (eventId: string) => void;
   onUpdateCancelMessage: (eventId: string, msg: string) => void;
   /** Recibe el lunes de la semana (YYYY-MM-DD). */
   onAddEvent: (week: string) => void;
@@ -405,6 +421,7 @@ function ScheduleTable({
   onUpdateAssignment,
   onUpdateCleaning,
   onToggleCancelled,
+  onToggleHighlighted,
   onUpdateCancelMessage,
   onAddEvent,
   onEditEvent,
@@ -427,6 +444,7 @@ function ScheduleTable({
   return (
     <div className="table-wrapper">
       <p className="actions-legend no-print">
+        <span><Icon name="star" /> Resaltar la reunión</span>
         <span><Icon name="cancel" /> Cancelar: la fila queda con un aviso</span>
         <span><Icon name="trash" /> Eliminar: quita la fila</span>
       </p>
@@ -461,7 +479,15 @@ function ScheduleTable({
                 const date = fromISO(ev.date);
                 const eventTakenIds = ev.assignments.flatMap((a) => a.personIds).filter(Boolean);
                 return (
-                  <tr key={ev.id} className={ev.name ? 'row-special' : ev.cancelled ? 'row-cancelled' : ''}>
+                  <tr key={ev.id} className={
+                      ev.name
+                        ? 'row-special'
+                        : ev.cancelled
+                          ? 'row-cancelled'
+                          : ev.highlighted
+                            ? 'row-highlighted'
+                            : ''
+                    }>
                     {idx === 0 && (
                       <td rowSpan={events.length} className="cell-week">{week}</td>
                     )}
@@ -564,6 +590,14 @@ function ScheduleTable({
 
                     <td className="cell-row-actions no-print">
                       <div className="row-actions">
+                        {!ev.name && !ev.cancelled && (
+                          <RowAction
+                            icon="star"
+                            label={ev.highlighted ? 'Quitar resaltado de la reunión' : 'Resaltar reunión'}
+                            pressed={ev.highlighted ?? false}
+                            onClick={() => onToggleHighlighted(ev.id)}
+                          />
+                        )}
                         {ev.name ? (
                           <RowAction icon="edit" label="Editar evento" onClick={() => onEditEvent(ev)} />
                         ) : ev.cancelled ? (

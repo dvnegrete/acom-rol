@@ -372,7 +372,7 @@ input:focus, select:focus {
 .col-sem     { width: 52px; }
 .col-day     { width: 46px; }
 .col-date    { width: 52px; }
-.col-actions { width: 80px; }
+.col-actions { width: 112px; }
 
 .cell-week {
   background: var(--week-bg) !important;
@@ -449,6 +449,12 @@ input:focus, select:focus {
   color: var(--text-muted);
 }
 .row-action:hover { background: var(--primary-light); border-color: var(--primary); color: var(--primary); }
+.row-action[aria-pressed="true"] {
+  background: var(--event-bg);
+  border-color: var(--event-border);
+  color: var(--event-border);
+}
+.row-action[aria-pressed="true"] .icon { fill: currentColor; }
 .row-action--cancel:hover { background: var(--warning-bg); border-color: var(--warning); color: var(--warning-text); }
 .row-action--trash:hover { background: var(--danger-bg); border-color: var(--danger); color: var(--danger); }
 
@@ -476,6 +482,18 @@ input:focus, select:focus {
 }
 .special-date { font-weight: 500; margin-right: 1rem; }
 .special-name { font-weight: 700; overflow-wrap: anywhere; }
+
+/* Reunión resaltada: mismo color que los eventos especiales */
+.schedule-table tbody .row-highlighted td:not(.cell-week):not(.cell-row-actions) {
+  background: var(--event-bg);
+  color: var(--event-text);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.schedule-table tbody .row-highlighted td.cell-day { border-left: 4px solid var(--event-border); }
+.row-highlighted .label-puerta,
+.row-highlighted .person-btn--empty,
+.row-highlighted .btn-suggest { color: var(--event-text); }
 
 /* Fila "agregar evento extra" */
 .row-extra td {
@@ -892,6 +910,7 @@ input:focus, select:focus {
   /* Nombres como texto plano */
   .person-btn {
     transition: none;
+    outline: none;
     display: block;
     border: none;
     padding: 0;

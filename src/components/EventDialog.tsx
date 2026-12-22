@@ -6,6 +6,8 @@ export interface EventFormData {
   name: string;
   date: string;
   endDate?: string;
+  /** Resalta la reunión adicional en el programa. */
+  highlighted?: boolean;
 }
 
 interface EventDialogProps {
@@ -34,6 +36,7 @@ export default function EventDialog({
   const [name, setName] = useState(initial.name);
   const [date, setDate] = useState(initial.date);
   const [endDate, setEndDate] = useState(initial.endDate ?? '');
+  const [highlighted, setHighlighted] = useState(true);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -51,6 +54,7 @@ export default function EventDialog({
       name: special ? name.trim() : '',
       date,
       endDate: special && endDate > date ? endDate : undefined,
+      highlighted: !special && highlighted,
     });
   };
 
@@ -118,6 +122,17 @@ export default function EventDialog({
             </div>
           )}
         </div>
+
+        {!special && (
+          <label className="inline-check">
+            <input
+              type="checkbox"
+              checked={highlighted}
+              onChange={(e) => setHighlighted(e.target.checked)}
+            />
+            Resaltar esta reunión en el programa
+          </label>
+        )}
 
         {duplicated && (
           <p className="event-dialog-error" role="alert">Ya hay una reunión en esa fecha.</p>

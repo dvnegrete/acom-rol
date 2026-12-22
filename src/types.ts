@@ -79,6 +79,8 @@ export interface ScheduleEvent {
   endDate?: string;
   date: string; // "YYYY-MM-DD"
   cancelled: boolean;
+  /** Reunión resaltada con el color de los eventos especiales. */
+  highlighted?: boolean;
   cancelMessage: string;
   assignments: Assignment[];
   /** Números de grupo asignados a la limpieza (0 = sin asignar). */
