@@ -3,6 +3,8 @@
 
    1. Paleta: los tonos disponibles.
    2. Usos: qué tono lleva cada parte. El resto del CSS solo usa estos.
+   3. Modo oscuro: los mismos usos con otros tonos, solo en pantalla.
+      La impresión (PDF) siempre lleva los de la sección 2.
 
    Para cambiar el color de algo, apunta su variable de uso a otro
    tono de la paleta. Ej.: --event-bg: var(--blue-100);
@@ -16,39 +18,60 @@
   --slate-100: #f1f5f9;
   --slate-200: #e2e8f0;
   --slate-300: #cbd5e1;
+  --slate-400: #94a3b8;
   --slate-500: #64748b;
+  --slate-700: #334155;
+  --slate-750: #263449;
   --slate-800: #1e293b;
+  --slate-900: #0f172a;
 
   --blue-50: #eff6ff;
   --blue-100: #dbeafe;
+  --blue-300: #93c5fd;
+  --blue-400: #60a5fa;
   --blue-600: #2563eb;
   --blue-700: #1d4ed8;
   --blue-900: #1e3a8a;
+  --blue-950: #1e3557;
 
   --green-50: #f0fdf4;
   --green-200: #bbf7d0;
+  --green-400: #34d399;
   --green-500: #10b981;
   --green-600: #059669;
+  --green-800: #166048;
+  --green-950: #12382f;
 
   --amber-50: #fffbeb;
   --amber-100: #fef3c7;
   --amber-200: #fde68a;
+  --amber-300: #fcd34d;
   --amber-500: #f59e0b;
   --amber-600: #d97706;
   --amber-700: #b45309;
   --amber-900: #78350f;
+  --amber-950: #42301a;
 
   --red-50: #fef2f2;
   --red-100: #fee2e2;
   --red-200: #fecaca;
+  --red-400: #f87171;
   --red-500: #ef4444;
+  --red-800: #7f2d35;
+  --red-900: #5a2530;
+  --red-950: #40222e;
 
   --violet-100: #ede9fe;
+  --violet-200: #ddd6fe;
+  --violet-400: #a78bfa;
   --violet-600: #7c3aed;
   --violet-800: #5b21b6;
+  --violet-950: #3b2a6b;
 
   --purple-50: #fdf4ff;
+  --purple-400: #c084fc;
   --purple-600: #9333ea;
+  --purple-950: #3a2754;
 
   /* ── 2. Usos ───────────────────────────────────────────────── */
   /* Generales */
@@ -83,6 +106,7 @@
 
   /* Tabla del programa */
   --header-bg: var(--blue-900);
+  --header-text: var(--white);
   --week-bg: var(--blue-100);
   --cancelled-bg: var(--red-50);
   --cancelled-bg-print: var(--red-100);
@@ -129,4 +153,81 @@
   --shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 1px 2px rgba(0, 0, 0, .05);
   --shadow-popover: 0 8px 24px rgba(0, 0, 0, .18);
   --shadow-dialog: 0 12px 32px rgba(0, 0, 0, .25);
+}
+
+/* ── 3. Modo oscuro ──────────────────────────────────────────────
+   Dentro de "screen" a propósito: al imprimir no se aplica nada de aquí. */
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+
+    /* Generales */
+    --primary: var(--blue-400);
+    --primary-dark: var(--blue-300);
+    --primary-light: var(--blue-950);
+    --secondary: var(--slate-400);
+    --bg: var(--slate-900);
+    --card: var(--slate-800);
+    --surface: var(--slate-750);
+    --surface-hover: var(--slate-700);
+    --border: var(--slate-700);
+    --border-strong: var(--slate-500);
+    --text: var(--slate-200);
+    --text-muted: var(--slate-400);
+    --text-faint: var(--slate-500);
+    --text-inverse: var(--slate-900);
+
+    /* Estados */
+    --success: var(--green-400);
+    --success-bg: var(--green-950);
+    --success-border: var(--green-800);
+    --warning-text: var(--amber-300);
+    --warning-bg: var(--amber-950);
+    --warning-bg-strong: var(--amber-900);
+    --warning-border: var(--amber-700);
+    --danger: var(--red-400);
+    --danger-bg: var(--red-950);
+    --danger-bg-strong: var(--red-900);
+    --danger-border: var(--red-800);
+
+    /* Tabla del programa */
+    --week-bg: var(--blue-950);
+    --cancelled-bg: var(--red-950);
+    --talk-bg: var(--blue-950);
+
+    /* Eventos especiales y reuniones resaltadas */
+    --event-bg: var(--violet-950);
+    --event-border: var(--violet-400);
+    --event-text: var(--violet-200);
+
+    /* Persona resaltada en el programa */
+    --highlight-bg: var(--amber-900);
+    --highlight-bar-bg: var(--amber-950);
+    --highlight-text: var(--amber-100);
+
+    /* Funciones */
+    --role-usher: var(--blue-400);
+    --role-usher-bg: var(--blue-950);
+    --role-supervisor: var(--green-400);
+    --role-supervisor-bg: var(--green-950);
+    --role-assistant: var(--purple-400);
+    --role-assistant-bg: var(--purple-950);
+
+    /* Jerarquía de las personas */
+    --hier-0: var(--blue-400);
+    --hier-0-bg: var(--blue-950);
+    --hier-1: var(--green-400);
+    --hier-1-bg: var(--green-950);
+    --hier-2: var(--violet-400);
+    --hier-2-bg: var(--violet-950);
+    --hier-3: var(--amber-300);
+    --hier-3-bg: var(--amber-950);
+
+    /* Transparencias y sombras */
+    --focus-ring: rgba(96, 165, 250, .25);
+    --backdrop: rgba(0, 0, 0, .6);
+    --shadow: 0 1px 3px rgba(0, 0, 0, .4);
+    --shadow-popover: 0 8px 24px rgba(0, 0, 0, .5);
+    --shadow-dialog: 0 12px 32px rgba(0, 0, 0, .6);
+  }
 }

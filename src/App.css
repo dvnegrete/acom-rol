@@ -63,6 +63,24 @@
   font-weight: 600;
 }
 
+.theme-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: .45rem;
+  background: none;
+  color: var(--text-muted);
+}
+.theme-toggle:hover { background: var(--bg); color: var(--text); }
+
+/* En pantallas angostas el encabezado se compacta para que quepa el botón de tema */
+@media screen and (max-width: 560px) {
+  .header-inner { padding: 0 .5rem; gap: .35rem; }
+  .app-logo { font-size: 1rem; }
+  .app-nav { min-width: 0; gap: 0; overflow-x: auto; }
+  .app-nav button { padding: .375rem .3rem; font-size: .75rem; }
+}
+
 .app-main {
   flex: 1;
   max-width: 1280px;
@@ -359,7 +377,7 @@ input:focus, select:focus {
 
 .schedule-table thead th {
   background: var(--header-bg);
-  color: var(--text-inverse);
+  color: var(--header-text);
   padding: .55rem .75rem;
   text-align: center;
   font-size: .75rem;
@@ -637,6 +655,7 @@ input:focus, select:focus {
   border: none;
   border-radius: var(--radius);
   box-shadow: var(--shadow-dialog);
+  background: var(--card);
   color: var(--text);
 }
 .event-dialog::backdrop { background: var(--backdrop); }
@@ -915,7 +934,7 @@ input:focus, select:focus {
 
   .schedule-table thead th {
     background: var(--header-bg) !important;
-    color: var(--text-inverse) !important;
+    color: var(--header-text) !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
     padding: .3rem .15rem;
