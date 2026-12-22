@@ -88,10 +88,13 @@ export function eligibleFor(person: Person, roleType: string): boolean {
   return person.canBeUsher; // 'usher'
 }
 
-/** Las reuniones de sábado o domingo llevan una fila para el título del discurso. */
-export function hasTalk(ev: ScheduleEvent): boolean {
+/** Reunión activa en sábado o domingo: puede llevar el título del discurso. */
+export function isWeekendMeeting(ev: ScheduleEvent): boolean {
   return !ev.name && !ev.cancelled && [0, 6].includes(fromISO(ev.date).getDay());
 }
+
+/** Las reuniones de fin de semana muestran la fila del discurso, salvo que se quite. */
+export const hasTalk = (ev: ScheduleEvent) => isWeekendMeeting(ev) && !ev.talkHidden;
 
 /** Asignaciones por persona, sin contar los eventos cancelados. */
 export function countAssignments(events: ScheduleEvent[]): Map<string, number> {

@@ -4,6 +4,7 @@ const ICONS = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   cancel: 'M12 3a9 9 0 100 18 9 9 0 000-18zM5.6 5.6l12.8 12.8',
   restore: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
+  talk: 'M4 5h16v11H11l-5 4v-4H4zM12 8v5M9.5 10.5h5',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
 };
 

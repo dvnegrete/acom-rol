@@ -408,7 +408,8 @@ input:focus, select:focus {
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
-.talk-title { display: flex; align-items: center; gap: .5rem; }
+.talk-row { display: flex; align-items: center; gap: .5rem; }
+.talk-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: .5rem; }
 .talk-label { font-weight: 600; font-size: .82rem; white-space: nowrap; }
 .talk-input { flex: 1; min-width: 0; padding: .25rem .5rem; }
 .talk-print-text { display: none; }
@@ -436,7 +437,8 @@ input:focus, select:focus {
 .cancel-print-text { display: none; }
 
 .cell-row-actions { text-align: center; white-space: nowrap; }
-.row-actions { display: flex; justify-content: center; gap: .25rem; }
+/* Caben tres botones por línea; el de agregar discurso baja a la segunda */
+.row-actions { min-width: 94px; display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; }
 
 .icon {
   width: 16px;
@@ -968,6 +970,7 @@ input:focus, select:focus {
   }
 
   .row-with-talk, .row-highlighted:has(+ .row-talk) { break-after: avoid; }
+  .talk-row { display: block; }
   .talk-title { display: block; font-size: 9pt; line-height: 1.25; }
   .talk-label { font-size: inherit; }
   .talk-print-text { display: inline; margin-left: .3rem; }

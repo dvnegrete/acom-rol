@@ -6,7 +6,7 @@ import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
 import RowAction, { Icon } from '../components/RowAction';
 import type { RotationHistory } from '../utils';
-import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, formatShortDate, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, hasTalk, normalizeText, toISO, weekStart } from '../utils';
+import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, formatShortDate, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, hasTalk, isWeekendMeeting, normalizeText, toISO, weekStart } from '../utils';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -113,9 +113,13 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     }
     // Lo capturado a mano que no depende del reparto se conserva
     const previous = (isShown ? schedule : existing)?.events ?? [];
-    const talkTitles = new Map(previous.map((ev) => [ev.date, ev.talkTitle] as const).filter(([, t]) => t));
+    const talks = new Map(
+      previous
+        .filter((ev) => !ev.name)
+        .map(({ date, talkTitle, talkHidden }) => [date, { talkTitle, talkHidden }])
+    );
     newSched.events = sortEvents([
-      ...newSched.events.map((ev) => ({ ...ev, talkTitle: talkTitles.get(ev.date) })),
+      ...newSched.events.map((ev) => ({ ...ev, ...talks.get(ev.date) })),
       ...previous.filter((ev) => ev.name),
     ]);
     show(newSched, hist);
@@ -230,6 +234,20 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       return {
         ...prev,
         events: prev.events.map((ev) => (ev.id === eventId ? { ...ev, talkTitle } : ev)),
+      };
+    });
+    setSaved(false);
+  };
+
+  /** Quita o vuelve a mostrar la fila del discurso; el texto escrito se conserva. */
+  const toggleTalk = (eventId: string) => {
+    setSchedule((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        events: prev.events.map((ev) =>
+          ev.id === eventId ? { ...ev, talkHidden: !ev.talkHidden } : ev
+        ),
       };
     });
     setSaved(false);
@@ -378,6 +396,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
             onToggleHighlighted={toggleHighlighted}
             onUpdateCancelMessage={updateCancelMessage}
             onUpdateTalkTitle={updateTalkTitle}
+            onToggleTalk={toggleTalk}
             onAddEvent={openNewEvent}
             onEditEvent={openEditEvent}
             onRemoveEvent={removeEvent}
@@ -433,6 +452,7 @@ interface TableProps {
   onToggleHighlighted: (eventId: string) => void;
   onUpdateCancelMessage: (eventId: string, msg: string) => void;
   onUpdateTalkTitle: (eventId: string, title: string) => void;
+  onToggleTalk: (eventId: string) => void;
   /** Recibe el lunes de la semana (YYYY-MM-DD). */
   onAddEvent: (week: string) => void;
   onEditEvent: (ev: ScheduleEvent) => void;
@@ -454,6 +474,7 @@ function ScheduleTable({
   onToggleHighlighted,
   onUpdateCancelMessage,
   onUpdateTalkTitle,
+  onToggleTalk,
   onAddEvent,
   onEditEvent,
   onRemoveEvent,
@@ -655,6 +676,13 @@ function ScheduleTable({
                             label="Eliminar la fila del programa"
                             onClick={() => onRemoveEvent(ev.id)}
                           />
+                          {isWeekendMeeting(ev) && ev.talkHidden && (
+                            <RowAction
+                              icon="talk"
+                              label="Agregar el título del discurso"
+                              onClick={() => onToggleTalk(ev.id)}
+                            />
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -662,16 +690,25 @@ function ScheduleTable({
                     {talk && (
                       <tr className={`row-talk ${ev.highlighted ? 'row-highlighted' : ''}`}>
                         <td colSpan={visibleRoleCols} className="cell-talk">
-                          <label className="talk-title">
-                            <span className="talk-label">Título del Discurso:</span>
-                            <input
-                              className="talk-input no-print"
-                              value={ev.talkTitle ?? ''}
-                              placeholder="Escribe el título"
-                              onChange={(e) => onUpdateTalkTitle(ev.id, e.target.value)}
-                            />
-                            <span className="talk-print-text">{ev.talkTitle}</span>
-                          </label>
+                          <div className="talk-row">
+                            <label className="talk-title">
+                              <span className="talk-label">Título del Discurso:</span>
+                              <input
+                                className="talk-input no-print"
+                                value={ev.talkTitle ?? ''}
+                                placeholder="Escribe el título"
+                                onChange={(e) => onUpdateTalkTitle(ev.id, e.target.value)}
+                              />
+                              <span className="talk-print-text">{ev.talkTitle}</span>
+                            </label>
+                            <span className="no-print">
+                              <RowAction
+                                icon="trash"
+                                label="Quitar el título del discurso de esta reunión"
+                                onClick={() => onToggleTalk(ev.id)}
+                              />
+                            </span>
+                          </div>
                         </td>
                       </tr>
                     )}

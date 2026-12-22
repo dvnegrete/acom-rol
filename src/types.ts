@@ -84,6 +84,8 @@ export interface ScheduleEvent {
   cancelMessage: string;
   /** Título del discurso (reuniones de fin de semana). */
   talkTitle?: string;
+  /** true = se quitó la fila del discurso en esta reunión. */
+  talkHidden?: boolean;
   assignments: Assignment[];
   /** Números de grupo asignados a la limpieza (0 = sin asignar). */
   cleaning?: number[];
