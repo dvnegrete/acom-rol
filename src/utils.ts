@@ -55,13 +55,31 @@ export function groupByWeek(events: ScheduleEvent[]): Map<number, ScheduleEvent[
   return result;
 }
 
+// ── Text helpers ────────────────────────────────────────────────────────────
+
+/** Minúsculas y sin acentos, para comparar o buscar nombres. */
+export const normalizeText = (s: string) =>
+  s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 // ── Schedule generation ──────────────────────────────────────────────────────
 
-function eligibleFor(person: Person, roleType: string): boolean {
+export function eligibleFor(person: Person, roleType: string): boolean {
   if (!person.active) return false;
   if (roleType === 'supervisor') return person.canBePresidente;
   if (roleType === 'assistant') return person.canBeLector;
   return person.canBeUsher; // 'usher'
+}
+
+/** Asignaciones por persona, sin contar los eventos cancelados. */
+export function countAssignments(events: ScheduleEvent[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const ev of events) {
+    if (ev.cancelled) continue;
+    for (const id of ev.assignments.flatMap((a) => a.personIds)) {
+      if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+  return counts;
 }
 
 export function generateSchedule(

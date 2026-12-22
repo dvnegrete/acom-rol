@@ -480,7 +480,41 @@ input:focus, select:focus {
   transform: rotate(-30deg);
 }
 
-.person-select { width: 100%; font-size: .8rem; }
+/* Lista con buscador para elegir persona */
+.person-picker {
+  position: absolute;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0,0,0,.18);
+  overflow: hidden;
+}
+.person-picker-search { margin: .5rem; }
+.person-picker-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  padding: 0 .25rem .25rem;
+}
+.person-picker-option {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .35rem .5rem;
+  border-radius: 4px;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.person-picker-option[data-active="true"] { background: #eff6ff; color: var(--primary); }
+.person-picker-option[aria-selected="true"] { font-weight: 700; }
+.person-picker-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.person-picker-taken { font-size: .7rem; font-weight: 400; color: #b45309; white-space: nowrap; }
+.person-picker-count { font-size: .75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.person-picker-empty { padding: .5rem; font-size: .8rem; color: var(--text-muted); }
 
 .label-puerta {
   color: var(--primary);

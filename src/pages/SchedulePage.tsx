@@ -1,7 +1,8 @@
 import { useState, useEffect, Fragment } from 'react';
-import type { AppConfig, MonthSchedule, ScheduleEvent, Person, RoleConfig } from '../types';
+import type { AppConfig, MonthSchedule, ScheduleEvent, Person } from '../types';
 import { configDB, schedulesDB, personsDB } from '../db';
-import { generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO } from '../utils';
+import PersonSelect from '../components/PersonSelect';
+import { countAssignments, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO } from '../utils';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -13,7 +14,7 @@ export default function SchedulePage() {
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
   const [schedule, setSchedule] = useState<MonthSchedule | null>(null);
-  const [saved, setSaved] = useState(false);  
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     configDB.get().then(setConfig);
@@ -153,6 +154,8 @@ export default function SchedulePage() {
   const getPersonName = (id: string) =>
     id ? (people.find((p) => p.id === id)?.name ?? '(desconocido)') : '';
 
+  const counts = countAssignments(schedule?.events ?? []);
+
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
@@ -210,6 +213,7 @@ export default function SchedulePage() {
             schedule={schedule}
             config={config}
             people={people}
+            counts={counts}
             onUpdateAssignment={updateAssignment}
             onToggleCancelled={toggleCancelled}
             onUpdateCancelMessage={updateCancelMessage}
@@ -233,6 +237,7 @@ interface TableProps {
   schedule: MonthSchedule;
   config: AppConfig;
   people: Person[];
+  counts: Map<string, number>;
   onUpdateAssignment: (eventId: string, roleId: string, idx: number, personId: string) => void;
   onToggleCancelled: (eventId: string) => void;
   onUpdateCancelMessage: (eventId: string, msg: string) => void;
@@ -245,6 +250,7 @@ function ScheduleTable({
   schedule,
   config,
   people,
+  counts,
   onUpdateAssignment,
   onToggleCancelled,
   onUpdateCancelMessage,
@@ -334,7 +340,7 @@ function ScheduleTable({
                                     people={people}
                                     role={role}
                                     takenIds={takenIds}
-                                    schedule={schedule}
+                                    counts={counts}
                                     onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
                                     getPersonName={(id) => {
                                       const base = getPersonName(id);
@@ -365,7 +371,7 @@ function ScheduleTable({
                                     people={people}
                                     role={role}
                                     takenIds={takenIds}
-                                    schedule={schedule}
+                                    counts={counts}
                                     onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
                                     getPersonName={getPersonName}
                                   />
@@ -412,91 +418,5 @@ function ScheduleTable({
         </tbody>
       </table>
     </div>
-  );
-}
-
-// ── PersonSelect ──────────────────────────────────────────────────────────────
-
-interface PersonSelectProps {
-  value: string;
-  people: Person[];
-  role: RoleConfig;
-  /** IDs ya asignados en este mismo evento (para no repetir al sugerir). */
-  takenIds: string[];
-  /** Programa del mes, para calcular conteos de rotación. */
-  schedule: MonthSchedule;
-  onChange: (id: string) => void;
-  getPersonName: (id: string) => React.ReactNode;
-}
-
-function PersonSelect({ value, people, role, takenIds, schedule, onChange, getPersonName }: PersonSelectProps) {
-  const [editing, setEditing] = useState(false);
-
-  const eligible = people.filter((p) => {
-    if (!p.active) return false;
-    if (role.type === 'supervisor') return p.canBePresidente;
-    if (role.type === 'assistant') return p.canBeLector;
-    return p.canBeUsher;
-  });
-
-  /** Sugiere el siguiente candidato usando el algoritmo de rotación. */
-  const suggest = () => {
-    // Contar cuántas veces aparece cada persona en el programa actual
-    const counts = new Map<string, number>();
-    for (const ev of schedule.events) {
-      for (const a of ev.assignments) {
-        for (const id of a.personIds) {
-          if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
-        }
-      }
-    }
-
-    const pool = eligible
-      .filter((p) => p.id !== value)          // distinto al actual
-      .filter((p) => !takenIds.includes(p.id)) // no asignado ya en este evento
-      .sort((a, b) => {
-        // Menor score = más prioritario (mismo criterio que generateSchedule)
-        const sa = (counts.get(a.id) ?? 0) / a.rotationWeight;
-        const sb = (counts.get(b.id) ?? 0) / b.rotationWeight;
-        return sa - sb;
-      });
-
-    if (pool.length > 0) onChange(pool[0].id);
-  };
-
-  if (editing) {
-    return (
-      <select
-        className="person-select"
-        value={value}
-        autoFocus
-        onChange={(e) => { onChange(e.target.value); setEditing(false); }}
-        onBlur={() => setEditing(false)}
-      >
-        <option value="">— Sin asignar —</option>
-        {eligible.map((p) => (
-          <option key={p.id} value={p.id}>{p.name}</option>
-        ))}
-      </select>
-    );
-  }
-
-  return (
-    <span className="person-slot">
-      <button
-        className={`person-btn ${!value ? 'person-btn--empty' : ''}`}
-        onClick={() => setEditing(true)}
-        title="Clic para seleccionar"
-      >
-        {value ? getPersonName(value) : '—'}
-      </button>
-      <button
-        className="btn-suggest no-print"
-        onClick={suggest}
-        title="Sugerir otro (rotación automática)"
-      >
-        ⟳
-      </button>
-    </span>
   );
 }
