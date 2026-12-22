@@ -511,14 +511,12 @@ function ScheduleTable({
             {nonUsherRoles.map((role) => (
               <th key={role.id} className="col-role">
                 {role.name}
-                <span className="th-count"> ({role.count})</span>
               </th>
             ))}
             {/* Columna agrupada de acomodadores */}
             {usherRoles.length > 0 && (
               <th>
                 Acomodadores
-                <span className="th-count"> ({usherRoles.reduce((s, r) => s + r.count, 0)})</span>
               </th>
             )}
             {cleaning && <th className="col-cleaning">Limpieza</th>}

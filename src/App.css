@@ -368,8 +368,6 @@ input:focus, select:focus {
 .schedule-table tbody tr.row-with-talk td { background: var(--card); }
 .schedule-table tbody tr:hover td { background: var(--primary-light); }
 
-.th-count { font-size: .65rem; opacity: .75; font-weight: 400; letter-spacing: 0; text-transform: none; }
-
 .col-sem     { width: 52px; }
 .col-day     { width: 46px; }
 .col-date    { width: 92px; }
