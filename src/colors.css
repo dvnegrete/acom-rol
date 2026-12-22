@@ -43,8 +43,7 @@
   --red-200: #fecaca;
   --red-500: #ef4444;
 
-  --violet-50: #f5f3ff;
-  --violet-500: #8b5cf6;
+  --violet-100: #ede9fe;
   --violet-600: #7c3aed;
   --violet-800: #5b21b6;
 
@@ -92,8 +91,8 @@
   --talk-bg: var(--blue-100);
 
   /* Eventos especiales y reuniones resaltadas */
-  --event-bg: var(--violet-50);
-  --event-border: var(--violet-500);
+  --event-bg: var(--violet-100);
+  --event-border: var(--violet-600);
   --event-text: var(--violet-800);
 
   /* Persona resaltada en el programa */
