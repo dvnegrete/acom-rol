@@ -4,6 +4,7 @@ import { configDB, schedulesDB, personsDB } from '../db';
 import EventDialog from '../components/EventDialog';
 import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
+import RowAction, { Icon } from '../components/RowAction';
 import type { RotationHistory } from '../utils';
 import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO, weekStart } from '../utils';
 
@@ -425,6 +426,10 @@ function ScheduleTable({
 
   return (
     <div className="table-wrapper">
+      <p className="actions-legend no-print">
+        <span><Icon name="cancel" /> Cancelar: la fila queda con un aviso</span>
+        <span><Icon name="trash" /> Eliminar: quita la fila</span>
+      </p>
       <table className="schedule-table">
         <thead>
           <tr>
@@ -558,30 +563,28 @@ function ScheduleTable({
                     )}
 
                     <td className="cell-row-actions no-print">
-                      {ev.name ? (
-                        <button
-                          className="btn-xs btn-secondary"
-                          title="Editar evento"
-                          onClick={() => onEditEvent(ev)}
-                        >
-                          ✎
-                        </button>
-                      ) : (
-                        <button
-                          className={`btn-xs ${ev.cancelled ? 'btn-warning' : 'btn-outline'}`}
-                          title={ev.cancelled ? 'Restaurar evento' : 'Cancelar evento'}
-                          onClick={() => onToggleCancelled(ev.id)}
-                        >
-                          {ev.cancelled ? '↩' : '✕'}
-                        </button>
-                      )}
-                      <button
-                        className="btn-xs btn-danger"
-                        title="Eliminar fila"
-                        onClick={() => onRemoveEvent(ev.id)}
-                      >
-                        ✕
-                      </button>
+                      <div className="row-actions">
+                        {ev.name ? (
+                          <RowAction icon="edit" label="Editar evento" onClick={() => onEditEvent(ev)} />
+                        ) : ev.cancelled ? (
+                          <RowAction
+                            icon="restore"
+                            label="Restaurar reunión"
+                            onClick={() => onToggleCancelled(ev.id)}
+                          />
+                        ) : (
+                          <RowAction
+                            icon="cancel"
+                            label="Cancelar reunión (la fila queda con un aviso)"
+                            onClick={() => onToggleCancelled(ev.id)}
+                          />
+                        )}
+                        <RowAction
+                          icon="trash"
+                          label="Eliminar la fila del programa"
+                          onClick={() => onRemoveEvent(ev.id)}
+                        />
+                      </div>
                     </td>
                   </tr>
                 );
