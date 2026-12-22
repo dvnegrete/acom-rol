@@ -7,7 +7,12 @@ import { countAssignments, generateSchedule, groupByWeek, fromISO, getDayShort, 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 
-export default function SchedulePage() {
+interface SchedulePageProps {
+  /** Informa si hay cambios sin guardar, para avisar antes de salir. */
+  onDirtyChange: (dirty: boolean) => void;
+}
+
+export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
@@ -24,6 +29,25 @@ export default function SchedulePage() {
   }, []);
 
   const scheduleId = `${year}-${String(month).padStart(2, '0')}`;
+  const dirty = schedule !== null && !saved;
+
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
+
+  /** Muestra un programa que ya está guardado en la base de datos. */
+  const show = (sched: MonthSchedule) => {
+    setSchedule(sched);
+    setHighlightedId('');
+    setSaved(true);
+  };
+
+  const confirmDiscard = () =>
+    !dirty ||
+    confirm(
+      `Hay cambios sin guardar en ${getMonthName(schedule.month)} ${schedule.year}. ¿Continuar y perderlos?`
+    );
 
   const generate = async () => {
     if (!config || config.roles.length === 0) {
@@ -34,35 +58,42 @@ export default function SchedulePage() {
       alert('Configura al menos un día de evento en Configuración.');
       return;
     }
+    const isShown = schedule?.id === scheduleId;
+    // Si es el mismo mes, la confirmación de regenerar ya cubre los cambios sin guardar
+    if (!isShown && !confirmDiscard()) return;
+
     const existing = await schedulesDB.get(scheduleId);
-    if (existing) {
-      if (!confirm('Ya existe un programa para este mes. ¿Regenerar? Se perderán los cambios guardados.')) {
-        setSchedule(existing);
-        setHighlightedId('');
-        return;
-      }
+    if (
+      (existing || isShown) &&
+      !confirm('Ya existe un programa para este mes. ¿Regenerar? Se reemplazará el programa guardado y se perderán sus cambios.')
+    ) {
+      if (existing && !isShown) show(existing);
+      return;
     }
+
     const newSched = generateSchedule(year, month, config.eventDays, config.roles, people);
-    setSchedule(newSched);
-    setHighlightedId('');
-    setSaved(false);
+    show(newSched);
+    await persist(newSched);
   };
 
   const load = async () => {
     const existing = await schedulesDB.get(scheduleId);
-    if (existing) {
-      setSchedule(existing);
-      setHighlightedId('');
-      setSaved(true);
-    } else {
+    if (!existing) {
       alert('No hay programa guardado para este mes. Usa "Generar".');
+      return;
     }
+    if (!confirmDiscard()) return;
+    show(existing);
   };
 
-  const save = async () => {
-    if (!schedule) return;
-    await schedulesDB.put(schedule);
-    setSaved(true);
+  const persist = async (sched: MonthSchedule) => {
+    try {
+      await schedulesDB.put(sched);
+      setSaved(true);
+    } catch {
+      setSaved(false);
+      alert('No se pudo guardar el programa en este navegador.');
+    }
   };
 
   // ── Mutadores de schedule ──────────────────────────────────────────────────
@@ -193,7 +224,7 @@ export default function SchedulePage() {
             <>
               <button
                 className={saved ? 'btn-secondary btn-saved' : 'btn-secondary'}
-                onClick={save}
+                onClick={() => persist(schedule)}
               >
                 {saved ? '✓ Guardado' : 'Guardar'}
               </button>

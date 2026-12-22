@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ConfigPage from './pages/ConfigPage';
 import PeoplePage from './pages/PeoplePage';
 import SchedulePage from './pages/SchedulePage';
@@ -14,6 +14,21 @@ const TABS: { id: Tab; label: string }[] = [
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('schedule');
+  const [dirty, setDirty] = useState(false);
+
+  // Aviso del navegador al recargar o cerrar con cambios sin guardar
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const changeTab = (next: Tab) => {
+    if (next === tab) return;
+    if (dirty && !confirm('Hay cambios sin guardar en el programa. ¿Salir y perderlos?')) return;
+    setTab(next);
+  };
 
   return (
     <div className="app">
@@ -27,7 +42,7 @@ export default function App() {
               <button
                 key={t.id}
                 className={tab === t.id ? 'active' : ''}
-                onClick={() => setTab(t.id)}
+                onClick={() => changeTab(t.id)}
               >
                 {t.label}
               </button>
@@ -37,7 +52,7 @@ export default function App() {
       </header>
 
       <main className="app-main">
-        {tab === 'schedule' && <SchedulePage />}
+        {tab === 'schedule' && <SchedulePage onDirtyChange={setDirty} />}
         {tab === 'people' && <PeoplePage />}
         {tab === 'config' && <ConfigPage />}
       </main>
