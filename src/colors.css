@@ -43,10 +43,10 @@
   --red-200: #fecaca;
   --red-500: #ef4444;
 
-  --violet-200: #ddd6fe;
+  --violet-50: #f5f3ff;
+  --violet-500: #8b5cf6;
   --violet-600: #7c3aed;
-  --violet-700: #6d28d9;
-  --violet-900: #4c1d95;
+  --violet-800: #5b21b6;
 
   --purple-50: #fdf4ff;
   --purple-600: #9333ea;
@@ -89,9 +89,9 @@
   --cancelled-bg-print: var(--red-100);
 
   /* Eventos especiales */
-  --event-bg: var(--violet-200);
-  --event-border: var(--violet-700);
-  --event-text: var(--violet-900);
+  --event-bg: var(--violet-50);
+  --event-border: var(--violet-500);
+  --event-text: var(--violet-800);
 
   /* Persona resaltada en el programa */
   --highlight-bg: var(--amber-200);
