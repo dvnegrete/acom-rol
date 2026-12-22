@@ -870,8 +870,8 @@ input:focus, select:focus {
     padding-bottom: .3rem;
     border-bottom: 1.5px solid var(--print-text);
   }
-  .schedule-label { font-size: 22pt; line-height: 1.2; letter-spacing: .04em; color: var(--print-text); }
-  .schedule-month { font-size: 14pt; color: var(--print-text); }
+  .schedule-label { font-size: 16pt; line-height: 1.2; letter-spacing: .04em; color: var(--print-text); }
+  .schedule-month { font-size: 12pt; color: var(--print-text); }
 
   /* Tabla: ancho según el contenido, fuente pequeña */
   .table-wrapper { overflow: visible; }
