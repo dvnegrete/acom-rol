@@ -3,10 +3,18 @@ import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Person, RoleConfig } from '../types';
 import { compareRotation, eligibleFor, normalizeText } from '../utils';
-import type { RotationHistory } from '../utils';
+import type { MonthHistory, RotationHistory } from '../utils';
+import { usePointerOutside } from '../usePointerOutside';
+import PersonHistory from './PersonHistory';
+import { Icon } from './RowAction';
 
 const PICKER_WIDTH = 280;
 const PICKER_HEIGHT = 340;
+const HISTORY_WIDTH = 320;
+const HISTORY_HEIGHT = 420;
+/** Alto del encabezado y la barra que quedan fijos arriba, más un margen. */
+const TOP_BARS = 126;
+const MIN_HEIGHT = 220;
 
 interface PersonSelectProps {
   value: string;
@@ -23,6 +31,10 @@ interface PersonSelectProps {
   onChange: (id: string) => void;
   onHighlight: (id: string) => void;
   getPersonName: (id: string) => ReactNode;
+  /** Fecha de la reunión ("YYYY-MM-DD"). */
+  date: string;
+  /** Fechas asignadas de una persona, por mes. */
+  getHistory: (id: string) => MonthHistory[];
 }
 
 export default function PersonSelect({
@@ -36,9 +48,13 @@ export default function PersonSelect({
   onChange,
   onHighlight,
   getPersonName,
+  date,
+  getHistory,
 }: PersonSelectProps) {
   const [pickerStyle, setPickerStyle] = useState<CSSProperties | null>(null);
+  const [historyStyle, setHistoryStyle] = useState<CSSProperties | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const historyButtonRef = useRef<HTMLButtonElement>(null);
   /** Personas ya sugeridas en esta casilla, para recorrerlas todas antes de repetir. */
   const suggestedRef = useRef<{ last: string; ids: string[] }>({ last: '', ids: [] });
 
@@ -61,19 +77,31 @@ export default function PersonSelect({
     onHighlight(nextId);
   };
 
-  const openPicker = () => {
-    onHighlight(value);
+  /** Ventana junto a la casilla, dentro de los límites de la pantalla. */
+  const placeBeside = (width: number, height: number): CSSProperties => {
     const rect = buttonRef.current!.getBoundingClientRect();
     const viewportWidth = document.documentElement.clientWidth;
-    const openUp = window.innerHeight - rect.bottom < PICKER_HEIGHT && rect.top > PICKER_HEIGHT;
-    // Coordenadas de documento: la lista acompaña a la casilla al hacer scroll
-    setPickerStyle({
-      width: PICKER_WIDTH,
-      maxHeight: PICKER_HEIGHT,
-      left: window.scrollX + Math.max(8, Math.min(rect.left, viewportWidth - PICKER_WIDTH - 8)),
+    const below = window.innerHeight - rect.bottom - 12;
+    const above = rect.top - TOP_BARS;
+    const openUp = below < height && above > below;
+    // Coordenadas de documento: la ventana acompaña a la casilla al hacer scroll
+    return {
+      width,
+      maxHeight: Math.min(height, Math.max(MIN_HEIGHT, openUp ? above : below)),
+      left: window.scrollX + Math.max(8, Math.min(rect.left, viewportWidth - width - 8)),
       top: window.scrollY + (openUp ? rect.top - 4 : rect.bottom + 4),
       transform: openUp ? 'translateY(-100%)' : undefined,
-    });
+    };
+  };
+
+  const openPicker = () => {
+    onHighlight(value);
+    setPickerStyle(placeBeside(PICKER_WIDTH, PICKER_HEIGHT));
+  };
+
+  const openHistory = () => {
+    onHighlight(value);
+    setHistoryStyle(placeBeside(HISTORY_WIDTH, HISTORY_HEIGHT));
   };
 
   const highlighted = value !== '' && value === highlightedId;
@@ -89,6 +117,18 @@ export default function PersonSelect({
       >
         {value ? getPersonName(value) : '—'}
       </button>
+      {value && (
+        <button
+          ref={historyButtonRef}
+          className="btn-suggest btn-history no-print"
+          onClick={openHistory}
+          aria-haspopup="dialog"
+          aria-label="Ver sus fechas asignadas"
+          title="Ver sus fechas de este mes y los dos anteriores"
+        >
+          <Icon name="calendar" />
+        </button>
+      )}
       <button
         className="btn-suggest no-print"
         onClick={suggest}
@@ -119,6 +159,21 @@ export default function PersonSelect({
             onClose={(restoreFocus) => {
               setPickerStyle(null);
               if (restoreFocus) buttonRef.current?.focus();
+            }}
+          />,
+          document.body
+        )}
+      {historyStyle && value &&
+        createPortal(
+          <PersonHistory
+            style={historyStyle}
+            name={people.find((p) => p.id === value)?.name ?? '(desconocido)'}
+            date={date}
+            months={getHistory(value)}
+            onSuggest={available.length > 0 ? suggest : undefined}
+            onClose={(restoreFocus) => {
+              setHistoryStyle(null);
+              if (restoreFocus) historyButtonRef.current?.focus();
             }}
           />,
           document.body
@@ -165,13 +220,7 @@ function PersonPicker({
     ...matches.map((p) => ({ id: p.id, name: p.name })),
   ];
 
-  useEffect(() => {
-    const onPointerDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) onClose(false);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [onClose]);
+  usePointerOutside(rootRef, () => onClose(false));
 
   useEffect(() => {
     rootRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' });

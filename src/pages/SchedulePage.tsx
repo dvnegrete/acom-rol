@@ -7,13 +7,16 @@ import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
 import RowAction, { Icon } from '../components/RowAction';
 import type { RotationHistory } from '../utils';
-import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, formatShortDate, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, hasTalk, normalizeText, toISO, weekStart } from '../utils';
+import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, formatShortDate, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, hasTalk, normalizeText, personHistory, toISO, weekStart } from '../utils';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 
 /** Meses anteriores que se consideran para continuar la rotación. */
 const HISTORY_MONTHS = 3;
+
+/** Meses anteriores que se muestran al consultar las fechas de una persona. */
+const PERSON_HISTORY_MONTHS = 2;
 
 const loadHistory = async (year: number, month: number) =>
   buildHistory(await schedulesDB.getPrevious(year, month, HISTORY_MONTHS));
@@ -500,6 +503,8 @@ function ScheduleTable({
   getPersonName,
 }: TableProps) {
   const weekGroups = groupByWeek(schedule.events);
+  const getHistory = (personId: string) =>
+    personHistory(personId, schedule, history.schedules, config.roles, PERSON_HISTORY_MONTHS);
   const sortedWeeks = Array.from(weekGroups.entries()).sort(([a], [b]) => a - b);
 
   // Orden de columnas: Presidente, Lector, Acomodadores (agrupados) y Limpieza
@@ -515,6 +520,7 @@ function ScheduleTable({
   return (
     <div className="table-wrapper">
       <p className="actions-legend no-print">
+        <span><Icon name="calendar" /> Ver las fechas de la persona</span>
         <span><Icon name="star" /> Resaltar la reunión</span>
         <span><Icon name="cancel" /> Cancelar: la fila queda con un aviso</span>
         <span><Icon name="trash" /> Eliminar: quita la fila</span>
@@ -607,6 +613,8 @@ function ScheduleTable({
                                       history={history}
                                       highlightedId={highlightedId}
                                       onHighlight={onHighlight}
+                                      date={ev.date}
+                                      getHistory={getHistory}
                                       onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
                                       getPersonName={getPersonName}
                                     />
@@ -636,6 +644,8 @@ function ScheduleTable({
                                       history={history}
                                       highlightedId={highlightedId}
                                       onHighlight={onHighlight}
+                                      date={ev.date}
+                                      getHistory={getHistory}
                                       onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
                                       getPersonName={(id) => {
                                         const base = getPersonName(id);

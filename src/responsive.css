@@ -157,6 +157,12 @@
     transform: none !important;
     box-shadow: 0 0 0 100vmax var(--backdrop);
   }
+  /* Sin teclado de por medio, las fechas pueden ocupar más */
+  .person-history { max-height: 75vh !important; max-height: 75dvh !important; font-size: .95rem; }
+  .person-history li .person-history-date { flex-basis: 7.6rem; }
+  .person-history-close { width: 40px; height: 40px; }
+  .btn-history { align-items: center; justify-content: center; }
+  .btn-history .icon { width: 18px; height: 18px; }
   .person-picker-list { overscroll-behavior: contain; }
   .person-picker-option { min-height: 42px; font-size: 1rem; }
 
@@ -178,6 +184,11 @@
   .page { gap: 1rem; }
   .card { padding: 1rem; }
   .schedule-document { padding: 1rem .75rem; }
+
+  /* El puesto va arriba de los nombres para darles todo el ancho */
+  .schedule-table .cell-assignment { grid-template-columns: minmax(0, 1fr); }
+  .schedule-table .cell-assignment[data-label]::before { grid-row: auto; padding: .4rem 0 0; }
+  .schedule-table .cell-assignment[data-label] > * { grid-column: 1; }
 
   .schedule-controls { width: 100%; }
   .schedule-controls > * { flex: 1 1 auto; }

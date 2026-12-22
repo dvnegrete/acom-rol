@@ -619,6 +619,18 @@ input:focus, select:focus {
   transform: none;
 }
 
+/* Va junto a ⟳ y comparte su estilo, pero no gira */
+.btn-history { display: inline-flex; padding: .1rem .15rem; }
+.btn-history .icon { width: 13px; height: 13px; }
+.btn-history:hover { transform: none; }
+
+/* Computadora angosta: con los dos botones por persona, el nombre baja de
+   línea para que la tabla quepa sin desplazarse a los lados */
+@media screen and (min-width: 1024px) and (max-width: 1160px) {
+  .schedule-document { padding: 1rem; }
+  .person-btn { white-space: normal; }
+}
+
 /* Persona resaltada en todo el programa (solo en pantalla) */
 @media screen {
   .person-btn--highlight,
@@ -702,6 +714,50 @@ input:focus, select:focus {
 .person-picker-taken { font-size: .7rem; font-weight: 400; color: var(--warning-text); white-space: nowrap; }
 .person-picker-count { font-size: .75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .person-picker-empty { padding: .5rem; font-size: .8rem; color: var(--text-muted); }
+
+/* Fechas asignadas de una persona; la ventana es la misma de la lista */
+.person-history { font-size: .85rem; }
+.person-history:focus { outline: none; }
+.person-history-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .65rem .75rem;
+  border-bottom: 1px solid var(--border);
+}
+.person-history-header strong { font-size: .95rem; overflow-wrap: anywhere; }
+.person-history-header p { font-size: .78rem; color: var(--text-muted); }
+.person-history-close { flex-shrink: 0; padding: .2rem .45rem; background: none; color: var(--text-muted); }
+.person-history-close:hover { background: var(--surface-hover); color: var(--text); }
+.person-history-months {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: .25rem .75rem .5rem;
+}
+.person-history h4 {
+  display: flex;
+  justify-content: space-between;
+  margin-top: .5rem;
+  font-size: .78rem;
+  color: var(--primary);
+}
+.person-history h4 span { font-weight: 400; color: var(--text-muted); }
+.person-history ul { list-style: none; }
+.person-history li { display: flex; gap: .75rem; padding: .2rem .35rem; border-radius: 4px; }
+.person-history li.current { background: var(--primary-light); }
+.person-history li span { min-width: 0; overflow-wrap: anywhere; }
+.person-history li .person-history-date {
+  flex: 0 0 6.6rem;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.person-history-empty { padding: .2rem .35rem; color: var(--text-muted); font-style: italic; }
+.person-history-suggest { flex-shrink: 0; margin: .5rem .75rem .65rem; }
+.person-history-suggest:disabled { opacity: .5; cursor: not-allowed; }
 
 .slot-label {
   font-size: .68rem;

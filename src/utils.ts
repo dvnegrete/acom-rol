@@ -38,6 +38,10 @@ export function formatDateRange(start: string, end?: string): string {
     : `${from.getDate()} de ${monthOf(from)} al ${last}`;
 }
 
+/** Días que hay entre dos fechas ISO. */
+export const daysBetween = (from: string, to: string) =>
+  Math.round((fromISO(to).getTime() - fromISO(from).getTime()) / 86_400_000);
+
 export function getEventDates(year: number, month: number, eventDays: number[]): Date[] {
   const result: Date[] = [];
   const days = new Date(year, month, 0).getDate();
@@ -114,9 +118,15 @@ export interface RotationHistory {
   lastDates: Map<string, string>;
   /** Último turno de limpieza, para seguir con el grupo que toca. */
   lastCleaning?: { date: string; groups: number[] };
+  /** Programas de los que sale este historial. */
+  schedules: MonthSchedule[];
 }
 
-export const EMPTY_HISTORY: RotationHistory = { counts: new Map(), lastDates: new Map() };
+export const EMPTY_HISTORY: RotationHistory = {
+  counts: new Map(),
+  lastDates: new Map(),
+  schedules: [],
+};
 
 export function buildHistory(previous: MonthSchedule[]): RotationHistory {
   const events = previous.flatMap((s) => s.events);
@@ -132,7 +142,48 @@ export function buildHistory(previous: MonthSchedule[]): RotationHistory {
       if (id && ev.date > (lastDates.get(id) ?? '')) lastDates.set(id, ev.date);
     }
   }
-  return { counts: countAssignments(events), lastDates, lastCleaning };
+  return { counts: countAssignments(events), lastDates, lastCleaning, schedules: previous };
+}
+
+/** Fechas de una persona en un mes, de la más reciente a la más antigua. */
+export interface MonthHistory {
+  id: string;
+  title: string;
+  /** false = ese mes no tiene programa. */
+  saved: boolean;
+  items: { date: string; roles: string[] }[];
+}
+
+/** Asignaciones de una persona en el programa actual y en los `monthsBack` meses anteriores. */
+export function personHistory(
+  personId: string,
+  current: MonthSchedule,
+  previous: MonthSchedule[],
+  roles: RoleConfig[],
+  monthsBack: number
+): MonthHistory[] {
+  return Array.from({ length: monthsBack + 1 }, (_, back) => {
+    const first = new Date(current.year, current.month - 1 - back, 1);
+    const id = toISO(first).slice(0, 7);
+    const schedule = back === 0 ? current : previous.find((s) => s.id === id);
+
+    const byDate = new Map<string, string[]>();
+    for (const ev of schedule?.events ?? []) {
+      if (ev.cancelled) continue;
+      for (const { roleId, personIds } of ev.assignments) {
+        if (!personIds.includes(personId)) continue;
+        const role = roles.find((r) => r.id === roleId)?.name ?? 'Puesto eliminado';
+        byDate.set(ev.date, [...(byDate.get(ev.date) ?? []), role]);
+      }
+    }
+    return {
+      id,
+      title: `${getMonthName(first.getMonth() + 1)} ${first.getFullYear()}`,
+      saved: schedule !== undefined,
+      items: Array.from(byDate, ([date, names]) => ({ date, roles: names }))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    };
+  });
 }
 
 /**
