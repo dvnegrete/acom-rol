@@ -82,9 +82,9 @@ export interface ScheduleEvent {
   /** Reunión resaltada con el color de los eventos especiales. */
   highlighted?: boolean;
   cancelMessage: string;
-  /** Título del discurso (reuniones de fin de semana). */
+  /** Título del discurso. */
   talkTitle?: string;
-  /** true = se quitó la fila del discurso en esta reunión. */
+  /** Quita (true) o muestra (false) la fila del discurso. Sin definir: solo en fin de semana. */
   talkHidden?: boolean;
   assignments: Assignment[];
   /** Números de grupo asignados a la limpieza (0 = sin asignar). */

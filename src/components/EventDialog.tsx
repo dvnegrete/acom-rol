@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { isWeekend } from '../utils';
 
 export interface EventFormData {
   /** Vacío = reunión adicional con asignaciones. */
@@ -8,6 +9,8 @@ export interface EventFormData {
   endDate?: string;
   /** Resalta la reunión adicional en el programa. */
   highlighted?: boolean;
+  /** La reunión adicional lleva la fila del título del discurso. */
+  talk?: boolean;
 }
 
 interface EventDialogProps {
@@ -37,6 +40,8 @@ export default function EventDialog({
   const [date, setDate] = useState(initial.date);
   const [endDate, setEndDate] = useState(initial.endDate ?? '');
   const [highlighted, setHighlighted] = useState(true);
+  /** null = sin elegir: se marca según la fecha sea o no fin de semana. */
+  const [talkChoice, setTalkChoice] = useState<boolean | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -45,6 +50,7 @@ export default function EventDialog({
     return () => dialog?.close();
   }, []);
 
+  const talk = talkChoice ?? (date !== '' && isWeekend(date));
   const duplicated = !special && meetingDates.includes(date);
 
   const submit = (e: FormEvent) => {
@@ -55,6 +61,7 @@ export default function EventDialog({
       date,
       endDate: special && endDate > date ? endDate : undefined,
       highlighted: !special && highlighted,
+      talk: !special && talk,
     });
   };
 
@@ -124,14 +131,24 @@ export default function EventDialog({
         </div>
 
         {!special && (
-          <label className="inline-check">
-            <input
-              type="checkbox"
-              checked={highlighted}
-              onChange={(e) => setHighlighted(e.target.checked)}
-            />
-            Resaltar esta reunión en el programa
-          </label>
+          <div className="event-dialog-type">
+            <label className="inline-check">
+              <input
+                type="checkbox"
+                checked={talk}
+                onChange={(e) => setTalkChoice(e.target.checked)}
+              />
+              Añadir un discurso (fila para capturar el título)
+            </label>
+            <label className="inline-check">
+              <input
+                type="checkbox"
+                checked={highlighted}
+                onChange={(e) => setHighlighted(e.target.checked)}
+              />
+              Resaltar esta reunión en el programa
+            </label>
+          </div>
         )}
 
         {duplicated && (

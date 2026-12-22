@@ -6,7 +6,7 @@ import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
 import RowAction, { Icon } from '../components/RowAction';
 import type { RotationHistory } from '../utils';
-import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, formatShortDate, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, hasTalk, isWeekendMeeting, normalizeText, toISO, weekStart } from '../utils';
+import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, formatShortDate, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, hasTalk, normalizeText, toISO, weekStart } from '../utils';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -246,7 +246,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       return {
         ...prev,
         events: prev.events.map((ev) =>
-          ev.id === eventId ? { ...ev, talkHidden: !ev.talkHidden } : ev
+          ev.id === eventId ? { ...ev, talkHidden: hasTalk(ev) } : ev
         ),
       };
     });
@@ -275,7 +275,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
   const openEditEvent = (ev: ScheduleEvent) =>
     setEventForm({ id: ev.id, initial: { name: ev.name ?? '', date: ev.date, endDate: ev.endDate } });
 
-  const submitEvent = ({ name, date, endDate, highlighted }: EventFormData) => {
+  const submitEvent = ({ name, date, endDate, highlighted, talk }: EventFormData) => {
     if (!schedule || !config || !eventForm) return;
     const event: ScheduleEvent = {
       id: eventForm.id ?? `ev-extra-${Date.now()}`,
@@ -286,6 +286,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
         ? { name, endDate, assignments: [] }
         : {
             highlighted,
+            talkHidden: !talk,
             assignments: config.roles.map((role) => ({
               roleId: role.id,
               personIds: Array(role.count).fill(''),
@@ -676,7 +677,7 @@ function ScheduleTable({
                             label="Eliminar la fila del programa"
                             onClick={() => onRemoveEvent(ev.id)}
                           />
-                          {isWeekendMeeting(ev) && ev.talkHidden && (
+                          {!ev.name && !ev.cancelled && ev.talkHidden && (
                             <RowAction
                               icon="talk"
                               label="Agregar el título del discurso"
