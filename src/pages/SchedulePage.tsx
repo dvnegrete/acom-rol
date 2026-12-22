@@ -431,9 +431,12 @@ function ScheduleTable({
   const weekGroups = groupByWeek(schedule.events);
   const sortedWeeks = Array.from(weekGroups.entries()).sort(([a], [b]) => a - b);
 
-  // Agrupar: ushers en una columna, el resto columnas individuales
+  // Orden de columnas: Presidente, Lector, Acomodadores (agrupados) y Limpieza
   const usherRoles    = config.roles.filter((r) => r.type === 'usher');
-  const nonUsherRoles = config.roles.filter((r) => r.type !== 'usher');
+  const nonUsherRoles = [
+    ...config.roles.filter((r) => r.type === 'supervisor'),
+    ...config.roles.filter((r) => r.type === 'assistant'),
+  ];
   const cleaning = config.cleaning?.enabled ? config.cleaning : null;
   // Columnas visibles: 1 para todos los ushers (si hay) + una por cada otro rol + limpieza
   const visibleRoleCols = (usherRoles.length > 0 ? 1 : 0) + nonUsherRoles.length + (cleaning ? 1 : 0);
@@ -454,13 +457,6 @@ function ScheduleTable({
             <th className="col-sem">Sem.</th>
             <th className="col-day">Día</th>
             <th className="col-date">Fecha</th>
-            {/* Columna agrupada de acomodadores */}
-            {usherRoles.length > 0 && (
-              <th>
-                Acomodadores
-                <span className="th-count"> ({usherRoles.reduce((s, r) => s + r.count, 0)})</span>
-              </th>
-            )}
             {/* Columnas individuales para el resto de roles */}
             {nonUsherRoles.map((role) => (
               <th key={role.id}>
@@ -468,6 +464,13 @@ function ScheduleTable({
                 <span className="th-count"> ({role.count})</span>
               </th>
             ))}
+            {/* Columna agrupada de acomodadores */}
+            {usherRoles.length > 0 && (
+              <th>
+                Acomodadores
+                <span className="th-count"> ({usherRoles.reduce((s, r) => s + r.count, 0)})</span>
+              </th>
+            )}
             {cleaning && <th className="col-cleaning">Limpieza</th>}
             <th className="col-actions no-print">Acciones</th>
           </tr>
@@ -513,6 +516,34 @@ function ScheduleTable({
                         <td className="cell-day">{getDayShort(date)}</td>
                         <td className="cell-date">{date.getDate()}</td>
 
+                        {/* Celda individual por cada rol no-usher */}
+                        {nonUsherRoles.map((role) => {
+                          const assignment = ev.assignments.find((a) => a.roleId === role.id);
+                          return (
+                            <td key={role.id} className="cell-assignment">
+                              {Array.from({ length: role.count }, (_, i) => {
+                                const slotValue = assignment?.personIds[i] ?? '';
+                                const takenIds = eventTakenIds.filter((id) => id !== slotValue);
+                                return (
+                                  <PersonSelect
+                                    key={i}
+                                    value={slotValue}
+                                    people={people}
+                                    role={role}
+                                    takenIds={takenIds}
+                                    counts={counts}
+                                    history={history}
+                                    highlightedId={highlightedId}
+                                    onHighlight={onHighlight}
+                                    onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
+                                    getPersonName={getPersonName}
+                                  />
+                                );
+                              })}
+                            </td>
+                          );
+                        })}
+
                         {/* Celda única con todos los acomodadores */}
                         {usherRoles.length > 0 && (
                           <td className="cell-assignment cell-ushers">
@@ -547,34 +578,6 @@ function ScheduleTable({
                             })}
                           </td>
                         )}
-
-                        {/* Celda individual por cada rol no-usher */}
-                        {nonUsherRoles.map((role) => {
-                          const assignment = ev.assignments.find((a) => a.roleId === role.id);
-                          return (
-                            <td key={role.id} className="cell-assignment">
-                              {Array.from({ length: role.count }, (_, i) => {
-                                const slotValue = assignment?.personIds[i] ?? '';
-                                const takenIds = eventTakenIds.filter((id) => id !== slotValue);
-                                return (
-                                  <PersonSelect
-                                    key={i}
-                                    value={slotValue}
-                                    people={people}
-                                    role={role}
-                                    takenIds={takenIds}
-                                    counts={counts}
-                                    history={history}
-                                    highlightedId={highlightedId}
-                                    onHighlight={onHighlight}
-                                    onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
-                                    getPersonName={getPersonName}
-                                  />
-                                );
-                              })}
-                            </td>
-                          );
-                        })}
 
                         {cleaning && (
                           <td className="cell-cleaning">
