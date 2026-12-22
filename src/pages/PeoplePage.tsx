@@ -548,9 +548,11 @@ export default function PeoplePage() {
                 <th>Nombre</th>
                 <th>Jerarquía</th>
                 <th className="th-fn">
-                  <span className="chip chip-usher">Acom.</span>
-                  <span className="chip chip-supervisor">Pres.</span>
-                  <span className="chip chip-assistant">Lect.</span>
+                  <div className="fn-row">
+                    <span className="chip chip-usher">Acom.</span>
+                    <span className="chip chip-supervisor">Pres.</span>
+                    <span className="chip chip-assistant">Lect.</span>
+                  </div>
                 </th>
                 <th>Rotación</th>
                 <th>Estado</th>
@@ -573,18 +575,20 @@ export default function PeoplePage() {
                     </td>
                     {/* Funciones editables inline */}
                     <td className="cell-fn-checks">
-                      <label className="fn-inline" title="Acomodador" data-label="Acom.">
-                        <input type="checkbox" checked={p.canBeUsher}
-                          onChange={() => toggleFunction(p, 'canBeUsher')} />
-                      </label>
-                      <label className="fn-inline" title="Presidente" data-label="Pres.">
-                        <input type="checkbox" checked={p.canBePresidente}
-                          onChange={() => toggleFunction(p, 'canBePresidente')} />
-                      </label>
-                      <label className="fn-inline" title="Lector" data-label="Lect.">
-                        <input type="checkbox" checked={p.canBeLector}
-                          onChange={() => toggleFunction(p, 'canBeLector')} />
-                      </label>
+                      <div className="fn-row">
+                        <label className="fn-inline" title="Acomodador" data-label="Acom.">
+                          <input type="checkbox" checked={p.canBeUsher}
+                            onChange={() => toggleFunction(p, 'canBeUsher')} />
+                        </label>
+                        <label className="fn-inline" title="Presidente" data-label="Pres.">
+                          <input type="checkbox" checked={p.canBePresidente}
+                            onChange={() => toggleFunction(p, 'canBePresidente')} />
+                        </label>
+                        <label className="fn-inline" title="Lector" data-label="Lect.">
+                          <input type="checkbox" checked={p.canBeLector}
+                            onChange={() => toggleFunction(p, 'canBeLector')} />
+                        </label>
+                      </div>
                     </td>
                     <td className="cell-rotation">
                       <span className="rot-dots">{'●'.repeat(preset.rotationWeight)}</span>

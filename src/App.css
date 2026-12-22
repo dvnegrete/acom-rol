@@ -845,12 +845,14 @@ input:focus, select:focus {
 }
 
 /* ── Checkboxes inline de funciones ─────────────────────────────────────── */
-.th-fn { text-align: center; }
-.th-fn .chip { margin: 0 .15rem; }
-
-.cell-fn-checks {
-  display: flex;
-  justify-content: center;
+/* El reparto va dentro de la celda: un <td> con display flex o grid deja de
+   estirarse a la altura de la fila. Tres columnas iguales alinean cada
+   checkbox con su encabezado. */
+.fn-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  justify-items: center;
+  align-items: center;
   gap: .85rem;
 }
 

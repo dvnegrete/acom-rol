@@ -260,7 +260,8 @@
   .people-table td:nth-child(5) { grid-area: 1 / 2; }
   .people-table td:nth-child(2) { grid-area: 2 / 1; }
   .people-table .cell-rotation { grid-area: 2 / 2; }
-  .people-table .cell-fn-checks { grid-column: 1 / -1; justify-content: space-between; }
+  .people-table .cell-fn-checks { grid-column: 1 / -1; }
+  .fn-row { display: flex; justify-content: space-between; }
   .fn-inline { gap: .4rem; min-height: 40px; }
   .fn-inline input[type='checkbox'] { width: 20px; height: 20px; }
   .fn-inline::after { content: attr(data-label); font-size: .85rem; color: var(--text-muted); }
