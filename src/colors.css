@@ -5,7 +5,7 @@
    2. Usos: qué tono lleva cada parte. El resto del CSS solo usa estos.
 
    Para cambiar el color de algo, apunta su variable de uso a otro
-   tono de la paleta. Ej.: --event-bg: var(--violet-100);
+   tono de la paleta. Ej.: --event-bg: var(--blue-100);
 ═══════════════════════════════════════════════════════════════ */
 :root {
   /* ── 1. Paleta ─────────────────────────────────────────────── */
@@ -25,10 +25,6 @@
   --blue-700: #1d4ed8;
   --blue-900: #1e3a8a;
 
-  --teal-100: #ccfbf1;
-  --teal-600: #0d9488;
-  --teal-800: #115e59;
-
   --green-50: #f0fdf4;
   --green-200: #bbf7d0;
   --green-500: #10b981;
@@ -47,9 +43,10 @@
   --red-200: #fecaca;
   --red-500: #ef4444;
 
-  --violet-100: #ede9fe;
+  --violet-200: #ddd6fe;
   --violet-600: #7c3aed;
-  --violet-800: #5b21b6;
+  --violet-700: #6d28d9;
+  --violet-900: #4c1d95;
 
   --purple-50: #fdf4ff;
   --purple-600: #9333ea;
@@ -92,9 +89,9 @@
   --cancelled-bg-print: var(--red-100);
 
   /* Eventos especiales */
-  --event-bg: var(--teal-100);
-  --event-border: var(--teal-600);
-  --event-text: var(--teal-800);
+  --event-bg: var(--violet-200);
+  --event-border: var(--violet-700);
+  --event-text: var(--violet-900);
 
   /* Persona resaltada en el programa */
   --highlight-bg: var(--amber-200);
