@@ -101,7 +101,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     const hist = await loadHistory(year, month);
     if (
       (existing || isShown) &&
-      !confirm('Ya existe un programa para este mes. ¿Regenerar? Se reemplazará el programa guardado y se perderán sus cambios. Se conservan los eventos especiales y los títulos de discurso.')
+      !confirm('Ya existe un programa para este mes. ¿Regenerar? Se reemplazará el programa guardado y se perderán sus cambios. Se conservan el título de la hoja, los eventos especiales y los títulos de discurso.')
     ) {
       if (existing && !isShown) show(existing, hist);
       return;
@@ -112,7 +112,9 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       newSched.events = assignCleaning(newSched.events, config.cleaning, hist.lastCleaning);
     }
     // Lo capturado a mano que no depende del reparto se conserva
-    const previous = (isShown ? schedule : existing)?.events ?? [];
+    const replaced = isShown ? schedule : existing;
+    const previous = replaced?.events ?? [];
+    newSched.title = replaced?.title;
     const talks = new Map(
       previous
         .filter((ev) => !ev.name)
@@ -253,6 +255,11 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     setSaved(false);
   };
 
+  const updateTitle = (title: string) => {
+    setSchedule((prev) => prev && { ...prev, title });
+    setSaved(false);
+  };
+
   const updateCancelMessage = (eventId: string, msg: string) => {
     setSchedule((prev) => {
       if (!prev) return prev;
@@ -319,6 +326,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     id ? (people.find((p) => p.id === id)?.name ?? '(desconocido)') : '';
 
   const counts = countAssignments(schedule?.events ?? []);
+  const defaultTitle = `Programa ${schedule?.year ?? year}`;
   const highlightedCount = counts.get(highlightedId) ?? 0;
 
   // ── Render ─────────────────────────────────────────────────────────────────
@@ -377,7 +385,17 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       {schedule && config ? (
         <div className="schedule-document">
           <div className="schedule-title">
-            <p className="schedule-label">Programa {schedule.year}</p>
+            <input
+              className="schedule-label schedule-title-input no-print"
+              aria-label="Título de la hoja"
+              title="Clic para editar el título"
+              value={schedule.title ?? defaultTitle}
+              placeholder={defaultTitle}
+              onChange={(e) => updateTitle(e.target.value)}
+            />
+            <p className="schedule-label schedule-title-print">
+              {schedule.title?.trim() || defaultTitle}
+            </p>
             <p className="schedule-month">
               {getMonthName(schedule.month).toUpperCase()} {schedule.year}
             </p>

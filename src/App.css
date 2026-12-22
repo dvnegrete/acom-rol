@@ -327,6 +327,18 @@ input:focus, select:focus {
   color: var(--text-muted);
   font-weight: 600;
 }
+.schedule-title-input {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto .15rem;
+  padding: .2rem .5rem;
+  text-align: center;
+  background: transparent;
+  border: 1px dashed var(--border-strong);
+}
+.schedule-title-input:hover { border-color: var(--primary); }
+.schedule-title-print { display: none; }
 .schedule-month {
   font-size: 1.4rem;
   font-weight: 700;
@@ -877,7 +889,11 @@ input:focus, select:focus {
   }
 
   /* Título */
+  .schedule-title-print { display: block; overflow-wrap: anywhere; }
   .schedule-title {
+    /* Un título largo baja de línea; no ensancha el documento */
+    width: 0;
+    min-width: 100%;
     margin-bottom: .4rem;
     padding-bottom: .3rem;
     border-bottom: 1.5px solid var(--print-text);

@@ -95,5 +95,7 @@ export interface MonthSchedule {
   id: string; // "YYYY-MM"
   year: number;
   month: number; // 1–12
+  /** Título de la hoja; vacío o ausente = "Programa <año>". */
+  title?: string;
   events: ScheduleEvent[];
 }
