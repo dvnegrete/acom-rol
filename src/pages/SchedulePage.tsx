@@ -1,9 +1,9 @@
 import { useState, useEffect, Fragment } from 'react';
-import type { AppConfig, MonthSchedule, ScheduleEvent, Person } from '../types';
+import type { AppConfig, CleaningConfig, MonthSchedule, ScheduleEvent, Person } from '../types';
 import { configDB, schedulesDB, personsDB } from '../db';
 import PersonSelect from '../components/PersonSelect';
 import type { RotationHistory } from '../utils';
-import { EMPTY_HISTORY, buildHistory, countAssignments, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO } from '../utils';
+import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO, weekStart } from '../utils';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -82,6 +82,9 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     }
 
     const newSched = generateSchedule(year, month, config.eventDays, config.roles, people, hist);
+    if (config.cleaning?.enabled) {
+      newSched.events = assignCleaning(newSched.events, config.cleaning, hist.lastCleaning);
+    }
     show(newSched, hist);
     await persist(newSched);
   };
@@ -127,6 +130,42 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
               }
         ),
       };
+    });
+    setSaved(false);
+  };
+
+  const updateCleaning = (eventId: string, idx: number, group: number) => {
+    setSchedule((prev) => {
+      const target = prev?.events.find((ev) => ev.id === eventId);
+      if (!prev || !target) return prev;
+      const cleaning = Array.from(
+        { length: Math.max(target.cleaning?.length ?? 0, idx + 1) },
+        (_, i) => (i === idx ? group : target.cleaning?.[i] ?? 0)
+      );
+      const weekly = config?.cleaning?.frequency === 'week';
+      return {
+        ...prev,
+        events: prev.events.map((ev) =>
+          ev.id === eventId || (weekly && weekStart(ev.date) === weekStart(target.date))
+            ? { ...ev, cleaning }
+            : ev
+        ),
+      };
+    });
+    setSaved(false);
+  };
+
+  /** Reparte de nuevo solo la limpieza, sin tocar a las personas asignadas. */
+  const reassignCleaning = () => {
+    const cleaning = config?.cleaning;
+    if (!schedule || !cleaning) return;
+    if (
+      schedule.events.some((ev) => ev.cleaning?.some(Boolean)) &&
+      !confirm('¿Volver a repartir la limpieza de este mes? Se perderán los grupos elegidos a mano.')
+    ) return;
+    setSchedule({
+      ...schedule,
+      events: assignCleaning(schedule.events, cleaning, history.lastCleaning),
     });
     setSaved(false);
   };
@@ -179,6 +218,11 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
         roleId: role.id,
         personIds: Array(role.count).fill(''),
       })),
+      // Con turno semanal, el día extra lo limpian los grupos de esa semana
+      cleaning:
+        config.cleaning?.frequency === 'week'
+          ? schedule.events.find((ev) => weekStart(ev.date) === weekStart(dateStr))?.cleaning
+          : undefined,
     };
     setSchedule((prev) => {
       if (!prev) return prev;
@@ -238,6 +282,15 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
               >
                 {saved ? '✓ Guardado' : 'Guardar'}
               </button>
+              {config?.cleaning?.enabled && (
+                <button
+                  className="btn-secondary"
+                  onClick={reassignCleaning}
+                  title="Reparte los grupos de limpieza sin cambiar a las personas"
+                >
+                  Asignar limpieza
+                </button>
+              )}
               <button className="btn-primary" onClick={() => window.print()}>
                 Imprimir / PDF
               </button>
@@ -265,6 +318,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
             highlightedId={highlightedId}
             onHighlight={setHighlightedId}
             onUpdateAssignment={updateAssignment}
+            onUpdateCleaning={updateCleaning}
             onToggleCancelled={toggleCancelled}
             onUpdateCancelMessage={updateCancelMessage}
             onAddExtraEvent={addExtraEvent}
@@ -304,6 +358,7 @@ interface TableProps {
   highlightedId: string;
   onHighlight: (id: string) => void;
   onUpdateAssignment: (eventId: string, roleId: string, idx: number, personId: string) => void;
+  onUpdateCleaning: (eventId: string, idx: number, group: number) => void;
   onToggleCancelled: (eventId: string) => void;
   onUpdateCancelMessage: (eventId: string, msg: string) => void;
   onAddExtraEvent: (week: number, existingDates: string[]) => void;
@@ -320,6 +375,7 @@ function ScheduleTable({
   highlightedId,
   onHighlight,
   onUpdateAssignment,
+  onUpdateCleaning,
   onToggleCancelled,
   onUpdateCancelMessage,
   onAddExtraEvent,
@@ -333,8 +389,9 @@ function ScheduleTable({
   // Agrupar: ushers en una columna, el resto columnas individuales
   const usherRoles    = config.roles.filter((r) => r.type === 'usher');
   const nonUsherRoles = config.roles.filter((r) => r.type !== 'usher');
-  // Columnas visibles de roles: 1 para todos los ushers (si hay) + una por cada otro rol
-  const visibleRoleCols = (usherRoles.length > 0 ? 1 : 0) + nonUsherRoles.length;
+  const cleaning = config.cleaning?.enabled ? config.cleaning : null;
+  // Columnas visibles: 1 para todos los ushers (si hay) + una por cada otro rol + limpieza
+  const visibleRoleCols = (usherRoles.length > 0 ? 1 : 0) + nonUsherRoles.length + (cleaning ? 1 : 0);
 
   const isPuerta = (role: { name: string }) =>
     role.name.toLowerCase().includes('puerta');
@@ -361,6 +418,7 @@ function ScheduleTable({
                 <span className="th-count"> ({role.count})</span>
               </th>
             ))}
+            {cleaning && <th className="col-cleaning">Limpieza</th>}
             <th className="col-actions no-print">Acciones</th>
           </tr>
         </thead>
@@ -454,6 +512,16 @@ function ScheduleTable({
                             </td>
                           );
                         })}
+
+                        {cleaning && (
+                          <td className="cell-cleaning">
+                            <CleaningCell
+                              value={ev.cleaning ?? []}
+                              cleaning={cleaning}
+                              onChange={(i, group) => onUpdateCleaning(ev.id, i, group)}
+                            />
+                          </td>
+                        )}
                       </>
                     )}
 
@@ -492,5 +560,49 @@ function ScheduleTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+// ── CleaningCell ──────────────────────────────────────────────────────────────
+
+interface CleaningCellProps {
+  value: number[];
+  cleaning: CleaningConfig;
+  onChange: (idx: number, group: number) => void;
+}
+
+function CleaningCell({ value, cleaning, onChange }: CleaningCellProps) {
+  const slots = Math.max(cleaning.groupsPerTurn, value.length);
+  // Incluye grupos ya asignados aunque luego se haya reducido el total
+  const lastGroup = Math.max(cleaning.groupCount, ...value);
+  const assigned = value.filter(Boolean);
+
+  return (
+    <>
+      {Array.from({ length: slots }, (_, i) => (
+        <select
+          key={i}
+          className="cleaning-select no-print"
+          aria-label="Grupo de limpieza"
+          title={
+            cleaning.frequency === 'week'
+              ? 'El cambio se aplica a toda la semana'
+              : 'Elegir grupo de limpieza'
+          }
+          value={value[i] ?? 0}
+          onChange={(e) => onChange(i, Number(e.target.value))}
+        >
+          <option value={0}>—</option>
+          {Array.from({ length: lastGroup }, (_, g) => g + 1).map((g) => (
+            <option key={g} value={g} disabled={g !== value[i] && value.includes(g)}>
+              Grupo {g}
+            </option>
+          ))}
+        </select>
+      ))}
+      <span className="cleaning-print-text">
+        {assigned.length > 0 ? assigned.map((g) => <span key={g}>Grupo {g}</span>) : '—'}
+      </span>
+    </>
   );
 }

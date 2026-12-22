@@ -77,6 +77,8 @@ export interface ScheduleEvent {
   cancelled: boolean;
   cancelMessage: string;
   assignments: Assignment[];
+  /** Números de grupo asignados a la limpieza (0 = sin asignar). */
+  cleaning?: number[];
 }
 
 export interface MonthSchedule {

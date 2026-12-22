@@ -1,4 +1,4 @@
-import type { Person, RoleConfig, MonthSchedule, ScheduleEvent, Assignment } from './types';
+import type { CleaningConfig, Person, RoleConfig, MonthSchedule, ScheduleEvent, Assignment } from './types';
 
 // ── Date helpers ────────────────────────────────────────────────────────────
 
@@ -86,6 +86,8 @@ export interface RotationHistory {
   counts: Map<string, number>;
   /** Última fecha ("YYYY-MM-DD") en que participó cada persona. */
   lastDates: Map<string, string>;
+  /** Último turno de limpieza, para seguir con el grupo que toca. */
+  lastCleaning?: { date: string; groups: number[] };
 }
 
 export const EMPTY_HISTORY: RotationHistory = { counts: new Map(), lastDates: new Map() };
@@ -93,13 +95,18 @@ export const EMPTY_HISTORY: RotationHistory = { counts: new Map(), lastDates: ne
 export function buildHistory(previous: MonthSchedule[]): RotationHistory {
   const events = previous.flatMap((s) => s.events);
   const lastDates = new Map<string, string>();
+  let lastCleaning: RotationHistory['lastCleaning'];
   for (const ev of events) {
     if (ev.cancelled) continue;
+    const groups = (ev.cleaning ?? []).filter(Boolean);
+    if (groups.length > 0 && ev.date > (lastCleaning?.date ?? '')) {
+      lastCleaning = { date: ev.date, groups };
+    }
     for (const id of ev.assignments.flatMap((a) => a.personIds)) {
       if (id && ev.date > (lastDates.get(id) ?? '')) lastDates.set(id, ev.date);
     }
   }
-  return { counts: countAssignments(events), lastDates };
+  return { counts: countAssignments(events), lastDates, lastCleaning };
 }
 
 /**
@@ -113,6 +120,28 @@ export function compareRotation(counts: Map<string, number>, history: RotationHi
     ratio(counts, a) - ratio(counts, b) ||
     ratio(history.counts, a) - ratio(history.counts, b) ||
     (history.lastDates.get(a.id) ?? '').localeCompare(history.lastDates.get(b.id) ?? '');
+}
+
+/** Asigna los grupos de limpieza en orden, continuando desde el último turno anterior. */
+export function assignCleaning(
+  events: ScheduleEvent[],
+  { groupCount, groupsPerTurn, frequency }: CleaningConfig,
+  last: RotationHistory['lastCleaning']
+): ScheduleEvent[] {
+  const turnOf = (date: string) => (frequency === 'week' ? weekStart(date) : date);
+  const turns = new Map<string, number[]>();
+  // Una semana repartida entre dos meses conserva sus grupos
+  if (last && frequency === 'week') turns.set(turnOf(last.date), last.groups);
+
+  let previous = last?.groups.at(-1) ?? 0;
+  for (const ev of events) {
+    // Un día cancelado no gasta turno
+    if (ev.cancelled || turns.has(turnOf(ev.date))) continue;
+    const groups = Array.from({ length: groupsPerTurn }, (_, i) => ((previous + i) % groupCount) + 1);
+    turns.set(turnOf(ev.date), groups);
+    previous = groups[groups.length - 1];
+  }
+  return events.map((ev) => ({ ...ev, cleaning: turns.get(turnOf(ev.date)) ?? [] }));
 }
 
 export function generateSchedule(
