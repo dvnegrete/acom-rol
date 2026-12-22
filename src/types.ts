@@ -41,9 +41,29 @@ export interface RoleConfig {
   type: RoleType;
 }
 
+/** Reglas para asignar la limpieza a los grupos, numerados del 1 a groupCount. */
+export interface CleaningConfig {
+  enabled: boolean;
+  /** Cuántos grupos existen en total. */
+  groupCount: number;
+  /** Cuántos grupos limpian juntos en cada turno. */
+  groupsPerTurn: number;
+  /** 'event' = cambia cada día de evento · 'week' = los mismos grupos toda la semana */
+  frequency: 'event' | 'week';
+}
+
+export const DEFAULT_CLEANING: CleaningConfig = {
+  enabled: false,
+  groupCount: 4,
+  groupsPerTurn: 1,
+  frequency: 'event',
+};
+
 export interface AppConfig {
   eventDays: number[]; // 0=Dom, 1=Lun, 2=Mar, 3=Mié, 4=Jue, 5=Vie, 6=Sáb
   roles: RoleConfig[];
+  /** Ausente en configuraciones guardadas antes de existir la limpieza. */
+  cleaning?: CleaningConfig;
 }
 
 export interface Assignment {

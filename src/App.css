@@ -231,6 +231,33 @@ input:focus, select:focus {
   padding-top: 1rem;
   border-top: 1px solid var(--border);
 }
+.cleaning-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 1.5rem;
+  margin-top: 1rem;
+}
+.cleaning-options input[type=number] { width: 90px; }
+.cleaning-frequency {
+  flex-basis: 100%;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+}
+.cleaning-frequency legend {
+  font-size: .8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-bottom: .35rem;
+}
+.cleaning-example {
+  flex-basis: 100%;
+  padding: .5rem .75rem;
+  border-radius: 6px;
+  background: #eff6ff;
+  font-size: .85rem;
+}
 .add-role-form h4 { margin-bottom: .75rem; font-size: .9rem; color: var(--text-muted); }
 
 /* ═══════════════════════════════════════════════════════════════

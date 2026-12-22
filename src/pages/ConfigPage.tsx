@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import type { AppConfig, RoleConfig, RoleType } from '../types';
+import type { AppConfig, CleaningConfig, RoleConfig, RoleType } from '../types';
+import { DEFAULT_CLEANING } from '../types';
 import { configDB } from '../db';
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -19,6 +20,24 @@ const ROLE_LABELS: Record<RoleType, string> = {
   supervisor: 'Presidente',
   assistant: 'Lector',
 };
+
+const MAX_GROUPS = 50;
+
+const clamp = (value: number, max: number) => Math.min(Math.max(Math.trunc(value) || 1, 1), max);
+
+/** Describe con palabras cómo quedarían los primeros turnos de limpieza. */
+function cleaningExample({ groupCount, groupsPerTurn, frequency }: CleaningConfig): string {
+  const turns = [0, 1, 2].map((turn) => {
+    const groups = Array.from(
+      { length: groupsPerTurn },
+      (_, i) => ((turn * groupsPerTurn + i) % groupCount) + 1
+    );
+    const unit = frequency === 'week' ? 'semana' : 'día';
+    return `${turn + 1}.${frequency === 'week' ? 'ª' : 'er'} ${unit}: ${groups.map((g) => `Grupo ${g}`).join(' y ')}`
+      .replace('2.er', '2.º');
+  });
+  return turns.join(' · ');
+}
 
 const emptyRole = (): Partial<RoleConfig> => ({ name: '', count: 2, type: 'usher' });
 
@@ -71,6 +90,15 @@ export default function ConfigPage() {
       ...prev,
       roles: prev.roles.map((r) => (r.id === id ? { ...r, [field]: value } : r)),
     }));
+
+  const cleaning = config.cleaning ?? DEFAULT_CLEANING;
+
+  const updateCleaning = (changes: Partial<CleaningConfig>) => {
+    const next = { ...cleaning, ...changes };
+    next.groupCount = clamp(next.groupCount, MAX_GROUPS);
+    next.groupsPerTurn = clamp(next.groupsPerTurn, next.groupCount);
+    setConfig((prev) => ({ ...prev, cleaning: next }));
+  };
 
   const save = async () => {
     await configDB.put(config);
@@ -202,6 +230,74 @@ export default function ConfigPage() {
             </button>
           </div>
         </div>
+      </section>
+
+      {/* Limpieza */}
+      <section className="card">
+        <h3>Limpieza por grupos</h3>
+        <p className="hint">
+          Agrega la columna «Limpieza» al programa e indica qué grupo limpia cada día. Los grupos
+          se turnan en orden: Grupo 1, Grupo 2, Grupo 3…
+        </p>
+        <label className="inline-check">
+          <input
+            type="checkbox"
+            checked={cleaning.enabled}
+            onChange={(e) => updateCleaning({ enabled: e.target.checked })}
+          />
+          Incluir la columna Limpieza en el programa
+        </label>
+
+        {cleaning.enabled && (
+          <div className="cleaning-options">
+            <div className="form-group">
+              <label htmlFor="cleaning-count">¿Cuántos grupos hay en total?</label>
+              <input
+                id="cleaning-count"
+                type="number"
+                min={1}
+                max={MAX_GROUPS}
+                value={cleaning.groupCount}
+                onChange={(e) => updateCleaning({ groupCount: Number(e.target.value) })}
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="cleaning-per-turn">¿Cuántos grupos limpian juntos?</label>
+              <input
+                id="cleaning-per-turn"
+                type="number"
+                min={1}
+                max={cleaning.groupCount}
+                value={cleaning.groupsPerTurn}
+                onChange={(e) => updateCleaning({ groupsPerTurn: Number(e.target.value) })}
+              />
+            </div>
+            <fieldset className="cleaning-frequency">
+              <legend>¿Cada cuándo cambia el turno?</legend>
+              <label className="inline-check">
+                <input
+                  type="radio"
+                  name="cleaning-frequency"
+                  checked={cleaning.frequency === 'event'}
+                  onChange={() => updateCleaning({ frequency: 'event' })}
+                />
+                Cada día de evento
+              </label>
+              <label className="inline-check">
+                <input
+                  type="radio"
+                  name="cleaning-frequency"
+                  checked={cleaning.frequency === 'week'}
+                  onChange={() => updateCleaning({ frequency: 'week' })}
+                />
+                Cada semana (el mismo turno limpia todos los días de esa semana)
+              </label>
+            </fieldset>
+            <p className="cleaning-example">
+              <strong>Ejemplo:</strong> {cleaningExample(cleaning)}
+            </p>
+          </div>
+        )}
       </section>
 
       <div className="actions">
