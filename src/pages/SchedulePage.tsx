@@ -468,7 +468,7 @@ function ScheduleTable({
             <th className="col-date">Fecha</th>
             {/* Columnas individuales para el resto de roles */}
             {nonUsherRoles.map((role) => (
-              <th key={role.id}>
+              <th key={role.id} className="col-role">
                 {role.name}
                 <span className="th-count"> ({role.count})</span>
               </th>
