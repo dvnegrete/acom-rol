@@ -4,10 +4,24 @@ import { PERSON_ROLES } from '../types';
 import { exportBackup, isBackup, parseBackup } from '../backup';
 import { personsDB, replaceAll, schedulesDB } from '../db';
 import { normalizeText } from '../utils';
+import { useIsMobile } from '../useIsMobile';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 const DEFAULT_ROLE_ID = PERSON_ROLES[0].id;
+
+/** En el celular la lista se muestra por partes. */
+const FIRST_PEOPLE = 5;
+const MORE_PEOPLE = 10;
+
+type Status = 'active' | 'inactive';
+
+const STATUSES: { id: Status; label: string }[] = [
+  { id: 'active', label: 'Activos' },
+  { id: 'inactive', label: 'Inactivos' },
+];
+
+const hasStatus = (p: Person, status: Status) => p.active === (status === 'active');
 
 function presetById(id: string) {
   return PERSON_ROLES.find((r) => r.id === id) ?? PERSON_ROLES[0];
@@ -147,7 +161,13 @@ export default function PeoplePage() {
   const [editing, setEditing]     = useState(false);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [filterRole, setFilterRole] = useState<string | null>(null);
+  const [filterStatus, setFilterStatus] = useState<Status | null>(null);
   const [query, setQuery] = useState('');
+  // Solo en el celular: secciones desplegables y cuántas personas se muestran
+  const isMobile = useIsMobile();
+  const [formOpen, setFormOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [limit, setLimit] = useState(FIRST_PEOPLE);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = () =>
@@ -167,26 +187,42 @@ export default function PeoplePage() {
     setForm((p) => ({ ...p, role: roleId, rotationWeight: preset.rotationWeight }));
   };
 
+  const closeEdit = () => {
+    setForm(emptyPerson());
+    setEditing(false);
+    setFormOpen(false);
+  };
+
   const save = async () => {
     if (!form.name.trim()) return;
     await personsDB.put(editing ? form : { ...form, id: crypto.randomUUID() });
-    setForm(emptyPerson());
-    setEditing(false);
+    // Al agregar, el formulario sigue abierto para capturar a la siguiente persona
+    if (editing) closeEdit();
+    else setForm(emptyPerson());
     load();
   };
 
   const startEdit = (p: Person) => {
     setForm(normalize(p));
     setEditing(true);
+    setFormOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  const cancel = () => { setForm(emptyPerson()); setEditing(false); };
 
   const remove = async (id: string) => {
     if (!confirm('¿Eliminar esta persona?')) return;
     await personsDB.delete(id);
     load();
+  };
+
+  // ── Filtros ───────────────────────────────────────────────────────────────
+
+  /** Cada cambio de filtro vuelve al principio de la lista. */
+  const changeFilters = (next: { role?: string | null; status?: Status | null; query?: string }) => {
+    if (next.role !== undefined) setFilterRole(next.role);
+    if (next.status !== undefined) setFilterStatus(next.status);
+    if (next.query !== undefined) setQuery(next.query);
+    setLimit(FIRST_PEOPLE);
   };
 
   // ── Exportar ──────────────────────────────────────────────────────────────
@@ -221,8 +257,8 @@ export default function PeoplePage() {
       )
     ) return;
     await replaceAll(backup);
-    cancel();
-    setFilterRole(null);
+    closeEdit();
+    changeFilters({ role: null, status: null, query: '' });
     await load();
     showMsg(true, `✓ Respaldo importado: ${summary} y la configuración`);
   };
@@ -261,9 +297,22 @@ export default function PeoplePage() {
 
   const noFunctions = (p: Person) => !p.canBeUsher && !p.canBePresidente && !p.canBeLector;
   const search = normalizeText(query);
-  const visiblePeople = people.filter(
-    (p) => (!filterRole || p.role === filterRole) && normalizeText(p.name).includes(search)
+  const matches = people.filter(
+    (p) =>
+      (!filterRole || p.role === filterRole) &&
+      (!filterStatus || hasStatus(p, filterStatus)) &&
+      normalizeText(p.name).includes(search)
   );
+  const visiblePeople = isMobile ? matches.slice(0, limit) : matches;
+  const hidden = matches.length - visiblePeople.length;
+
+  const formTitle = editing ? 'Editar Persona' : 'Agregar Persona';
+  const showImport = !isMobile || importOpen;
+
+  const roleOptions = PERSON_ROLES.map((r, index) => {
+    const members = people.filter((p) => p.role === r.id);
+    return { ...r, index, count: members.length, pending: members.filter(noFunctions).length };
+  }).filter((r) => r.count > 0);
 
   return (
     <div className="page">
@@ -271,117 +320,148 @@ export default function PeoplePage() {
 
       {/* ── Formulario ──────────────────────────────────────────────── */}
       <section className="card">
-        <h3>{editing ? 'Editar Persona' : 'Agregar Persona'}</h3>
+        {isMobile ? (
+          <h3 className={formOpen ? '' : 'heading-collapsed'}>
+            <button
+              className="section-toggle"
+              aria-expanded={formOpen}
+              onClick={() => setFormOpen(!formOpen)}
+            >
+              {formTitle}
+            </button>
+          </h3>
+        ) : (
+          <h3>{formTitle}</h3>
+        )}
 
-        <div className="person-form-grid">
-          {/* Nombre */}
-          <div className="form-group">
-            <label>Nombre completo</label>
-            <input
-              value={form.name}
-              onChange={(e) => setField('name', e.target.value)}
-              placeholder="Nombre completo"
-            />
-          </div>
+        {(!isMobile || formOpen) && (
+          <>
+            <div className="person-form-grid">
+              {/* Nombre */}
+              <div className="form-group">
+                <label>Nombre completo</label>
+                <input
+                  value={form.name}
+                  onChange={(e) => setField('name', e.target.value)}
+                  placeholder="Nombre completo"
+                />
+              </div>
 
-          {/* Rol jerárquico */}
-          <div className="form-group">
-            <label>Rol / Jerarquía</label>
-            <select value={form.role} onChange={(e) => applyRole(e.target.value)}>
-              {PERSON_ROLES.map((r) => (
-                <option key={r.id} value={r.id}>{r.label}</option>
-              ))}
-            </select>
-            <span className="field-hint">
-              Rotación: {'●'.repeat(presetById(form.role).rotationWeight)}
-              <span className="rotation-empty">{'●'.repeat(3 - presetById(form.role).rotationWeight)}</span>
-            </span>
-          </div>
+              {/* Rol jerárquico */}
+              <div className="form-group">
+                <label>Rol / Jerarquía</label>
+                <select value={form.role} onChange={(e) => applyRole(e.target.value)}>
+                  {PERSON_ROLES.map((r) => (
+                    <option key={r.id} value={r.id}>{r.label}</option>
+                  ))}
+                </select>
+                <span className="field-hint">
+                  Rotación: {'●'.repeat(presetById(form.role).rotationWeight)}
+                  <span className="rotation-empty">{'●'.repeat(3 - presetById(form.role).rotationWeight)}</span>
+                </span>
+              </div>
 
-          {/* Funciones */}
-          <fieldset className="functions-fieldset">
-            <legend>Funciones que puede desempeñar</legend>
-            <div className="functions-grid">
-              <label className="fn-check">
-                <input type="checkbox" checked={form.canBeUsher}
-                  onChange={(e) => setField('canBeUsher', e.target.checked)} />
-                <span className="chip chip-usher">Acomodador</span>
-              </label>
-              <label className="fn-check">
-                <input type="checkbox" checked={form.canBePresidente}
-                  onChange={(e) => setField('canBePresidente', e.target.checked)} />
-                <span className="chip chip-supervisor">Presidente</span>
-              </label>
-              <label className="fn-check">
-                <input type="checkbox" checked={form.canBeLector}
-                  onChange={(e) => setField('canBeLector', e.target.checked)} />
-                <span className="chip chip-assistant">Lector</span>
-              </label>
+              {/* Funciones */}
+              <fieldset className="functions-fieldset">
+                <legend>Funciones que puede desempeñar</legend>
+                <div className="functions-grid">
+                  <label className="fn-check">
+                    <input type="checkbox" checked={form.canBeUsher}
+                      onChange={(e) => setField('canBeUsher', e.target.checked)} />
+                    <span className="chip chip-usher">Acomodador</span>
+                  </label>
+                  <label className="fn-check">
+                    <input type="checkbox" checked={form.canBePresidente}
+                      onChange={(e) => setField('canBePresidente', e.target.checked)} />
+                    <span className="chip chip-supervisor">Presidente</span>
+                  </label>
+                  <label className="fn-check">
+                    <input type="checkbox" checked={form.canBeLector}
+                      onChange={(e) => setField('canBeLector', e.target.checked)} />
+                    <span className="chip chip-assistant">Lector</span>
+                  </label>
+                </div>
+              </fieldset>
+
+              {/* Activo */}
+              <div className="form-group form-group--center">
+                <label className="inline-check">
+                  <input type="checkbox" checked={form.active}
+                    onChange={(e) => setField('active', e.target.checked)} />
+                  Activo
+                </label>
+              </div>
             </div>
-          </fieldset>
 
-          {/* Activo */}
-          <div className="form-group form-group--center">
-            <label className="inline-check">
-              <input type="checkbox" checked={form.active}
-                onChange={(e) => setField('active', e.target.checked)} />
-              Activo
-            </label>
-          </div>
-        </div>
-
-        <div className="form-actions">
-          <button className="btn-primary" onClick={save}>
-            {editing ? 'Guardar Cambios' : 'Agregar'}
-          </button>
-          {editing && <button className="btn-secondary" onClick={cancel}>Cancelar</button>}
-        </div>
+            <div className="form-actions">
+              <button className="btn-primary" onClick={save}>
+                {editing ? 'Guardar Cambios' : 'Agregar'}
+              </button>
+              {editing && <button className="btn-secondary" onClick={closeEdit}>Cancelar</button>}
+            </div>
+          </>
+        )}
       </section>
 
       {/* ── Lista + importar ─────────────────────────────────────────── */}
       <section className="card">
         <div className="card-header-row">
           <h3 style={{ border: 'none', padding: 0, margin: 0 }}>
-            Lista de Personas ({people.length})
+            {isMobile ? 'Lista' : 'Lista de Personas'} ({people.length})
           </h3>
-          <div className="import-area">
-            <input ref={fileRef} type="file" accept=".txt,.csv,.json,text/plain,text/csv,application/json"
-              style={{ display: 'none' }} onChange={handleFile} />
-            <button className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
-              ↑ Importar
-            </button>
+          <input ref={fileRef} type="file" accept=".txt,.csv,.json,text/plain,text/csv,application/json"
+            style={{ display: 'none' }} onChange={handleFile} />
+          {isMobile && (
             <button
-              className="btn-secondary btn-sm"
-              onClick={handleExport}
-              title="Respaldo de personas, configuración y programas para llevarlo a otro navegador"
+              className="section-toggle section-toggle--small"
+              aria-expanded={importOpen}
+              onClick={() => setImportOpen(!importOpen)}
             >
-              ↓ Exportar
+              Importar / Exportar
             </button>
-            <a className="btn-outline btn-sm"
-              href={`data:text/csv;charset=utf-8,${encodeURIComponent(
-                '# Columnas: Nombre, Rol, Activo\n' +
-                `# Roles válidos: ${PERSON_ROLES.map(r => `${r.id} (${r.label})`).join(' · ')}\n` +
-                '# Activo: SI o NO\n' +
-                'María García,Anciano,SI\n' +
-                'Juan Pérez,SM,SI\n' +
-                'Carlos López,PB,SI\n' +
-                'Ana Torres,PNB,NO'
-              )}`}
-              download="personas_ejemplo.csv">
-              Ejemplo CSV
-            </a>
-          </div>
+          )}
+          {showImport && (
+            <div className="import-area">
+              <button className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
+                ↑ Importar
+              </button>
+              <button
+                className="btn-secondary btn-sm"
+                onClick={handleExport}
+                title="Respaldo de personas, configuración y programas para llevarlo a otro navegador"
+              >
+                ↓ Exportar
+              </button>
+              <a className="btn-outline btn-sm"
+                href={`data:text/csv;charset=utf-8,${encodeURIComponent(
+                  '# Columnas: Nombre, Rol, Activo\n' +
+                  `# Roles válidos: ${PERSON_ROLES.map(r => `${r.id} (${r.label})`).join(' · ')}\n` +
+                  '# Activo: SI o NO\n' +
+                  'María García,Anciano,SI\n' +
+                  'Juan Pérez,SM,SI\n' +
+                  'Carlos López,PB,SI\n' +
+                  'Ana Torres,PNB,NO'
+                )}`}
+                download="personas_ejemplo.csv">
+                Ejemplo CSV
+              </a>
+            </div>
+          )}
         </div>
 
-        <p className="hint">
-          <strong>Exportar</strong> crea un respaldo con las personas, la configuración y los programas
-          guardados. Para llevarlo a otro navegador, envía el archivo (por ejemplo, por WhatsApp) y
-          ábrelo allí con <strong>Importar</strong>.
-        </p>
-        <p className="hint">
-          Importar también acepta listas en CSV: <code>Nombre, Rol, Activo</code> — Roles: <code>{PERSON_ROLES.map(r => r.id).join(' · ')}</code> — Activo: <code>SI</code> / <code>NO</code>.
-          Las funciones se asignan aquí después de importar.
-        </p>
+        {showImport && (
+          <>
+            <p className="hint">
+              <strong>Exportar</strong> crea un respaldo con las personas, la configuración y los programas
+              guardados. Para llevarlo a otro navegador, envía el archivo (por ejemplo, por WhatsApp) y
+              ábrelo allí con <strong>Importar</strong>.
+            </p>
+            <p className="hint">
+              Importar también acepta listas en CSV: <code>Nombre, Rol, Activo</code> — Roles: <code>{PERSON_ROLES.map(r => r.id).join(' · ')}</code> — Activo: <code>SI</code> / <code>NO</code>.
+              Las funciones se asignan aquí después de importar.
+            </p>
+          </>
+        )}
 
         {importMsg && (
           <div className={`import-msg ${importMsg.ok ? '' : 'import-msg--warn'}`}>
@@ -398,33 +478,58 @@ export default function PeoplePage() {
             placeholder="Buscar por nombre…"
             autoComplete="off"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => changeFilters({ query: e.target.value })}
           />
         )}
 
-        {/* ── Filtro por rol ── */}
+        {/* ── Filtros por rol y estado ── */}
         {people.length > 0 && (
           <div className="role-filter">
-            <button
-              className={`filter-pill ${filterRole === null ? 'active' : ''}`}
-              onClick={() => setFilterRole(null)}
-            >
-              Todos ({people.length})
-            </button>
-            {PERSON_ROLES.filter(r => people.some(p => p.role === r.id)).map((r) => {
-              const count = people.filter(p => p.role === r.id).length;
-              const pending = people.filter(p => p.role === r.id && noFunctions(p)).length;
-              return (
+            {isMobile ? (
+              <select
+                className="role-select"
+                aria-label="Filtrar por rol"
+                value={filterRole ?? ''}
+                onChange={(e) => changeFilters({ role: e.target.value || null })}
+              >
+                <option value="">Todos los roles ({people.length})</option>
+                {roleOptions.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label} ({r.count}){r.pending > 0 && ` · ${r.pending} sin funciones`}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <>
                 <button
-                  key={r.id}
-                  className={`filter-pill filter-pill--${PERSON_ROLES.findIndex(x => x.id === r.id)} ${filterRole === r.id ? 'active' : ''}`}
-                  onClick={() => setFilterRole(prev => prev === r.id ? null : r.id)}
+                  className={`filter-pill ${!filterRole && !filterStatus ? 'active' : ''}`}
+                  onClick={() => changeFilters({ role: null, status: null })}
                 >
-                  {r.label} ({count})
-                  {pending > 0 && <span className="filter-pill-warn">{pending} sin funciones</span>}
+                  Todos ({people.length})
                 </button>
-              );
-            })}
+                {roleOptions.map((r) => (
+                  <button
+                    key={r.id}
+                    className={`filter-pill filter-pill--${r.index} ${filterRole === r.id ? 'active' : ''}`}
+                    aria-pressed={filterRole === r.id}
+                    onClick={() => changeFilters({ role: filterRole === r.id ? null : r.id })}
+                  >
+                    {r.label} ({r.count})
+                    {r.pending > 0 && <span className="filter-pill-warn">{r.pending} sin funciones</span>}
+                  </button>
+                ))}
+              </>
+            )}
+            {STATUSES.map(({ id, label }) => (
+              <button
+                key={id}
+                className={`filter-pill filter-pill--status ${filterStatus === id ? 'active' : ''}`}
+                aria-pressed={filterStatus === id}
+                onClick={() => changeFilters({ status: filterStatus === id ? null : id })}
+              >
+                {label} ({people.filter((p) => hasStatus(p, id)).length})
+              </button>
+            ))}
           </div>
         )}
 
@@ -433,8 +538,8 @@ export default function PeoplePage() {
         ) : visiblePeople.length === 0 ? (
           <p className="empty" role="status" style={{ marginTop: '1rem' }}>
             {search
-              ? `Nadie coincide con «${query.trim()}»${filterRole ? ' en este rol' : ''}.`
-              : 'No hay personas con este rol.'}
+              ? `Nadie coincide con «${query.trim()}»${filterRole || filterStatus ? ' con estos filtros' : ''}.`
+              : 'No hay personas con estos filtros.'}
           </p>
         ) : (
           <table className="data-table people-table" style={{ marginTop: '0.5rem' }}>
@@ -503,6 +608,22 @@ export default function PeoplePage() {
               })}
             </tbody>
           </table>
+        )}
+
+        {isMobile && matches.length > FIRST_PEOPLE && (
+          <div className="list-more">
+            <span>Se muestran {visiblePeople.length} de {matches.length}</span>
+            {hidden > 0 && (
+              <button className="btn-secondary" onClick={() => setLimit(limit + MORE_PEOPLE)}>
+                Ver {Math.min(hidden, MORE_PEOPLE)} más
+              </button>
+            )}
+            {limit > FIRST_PEOPLE && (
+              <button className="btn-secondary" onClick={() => setLimit(FIRST_PEOPLE)}>
+                Ver menos
+              </button>
+            )}
+          </div>
         )}
       </section>
     </div>
