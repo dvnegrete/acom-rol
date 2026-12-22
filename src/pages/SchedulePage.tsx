@@ -15,6 +15,8 @@ export default function SchedulePage() {
   const [people, setPeople] = useState<Person[]>([]);
   const [schedule, setSchedule] = useState<MonthSchedule | null>(null);
   const [saved, setSaved] = useState(false);
+  /** Persona resaltada en todo el programa ('' = ninguna). */
+  const [highlightedId, setHighlightedId] = useState('');
 
   useEffect(() => {
     configDB.get().then(setConfig);
@@ -36,11 +38,13 @@ export default function SchedulePage() {
     if (existing) {
       if (!confirm('Ya existe un programa para este mes. ¿Regenerar? Se perderán los cambios guardados.')) {
         setSchedule(existing);
+        setHighlightedId('');
         return;
       }
     }
     const newSched = generateSchedule(year, month, config.eventDays, config.roles, people);
     setSchedule(newSched);
+    setHighlightedId('');
     setSaved(false);
   };
 
@@ -48,6 +52,7 @@ export default function SchedulePage() {
     const existing = await schedulesDB.get(scheduleId);
     if (existing) {
       setSchedule(existing);
+      setHighlightedId('');
       setSaved(true);
     } else {
       alert('No hay programa guardado para este mes. Usa "Generar".');
@@ -155,6 +160,7 @@ export default function SchedulePage() {
     id ? (people.find((p) => p.id === id)?.name ?? '(desconocido)') : '';
 
   const counts = countAssignments(schedule?.events ?? []);
+  const highlightedCount = counts.get(highlightedId) ?? 0;
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
@@ -214,6 +220,8 @@ export default function SchedulePage() {
             config={config}
             people={people}
             counts={counts}
+            highlightedId={highlightedId}
+            onHighlight={setHighlightedId}
             onUpdateAssignment={updateAssignment}
             onToggleCancelled={toggleCancelled}
             onUpdateCancelMessage={updateCancelMessage}
@@ -221,6 +229,18 @@ export default function SchedulePage() {
             onRemoveEvent={removeEvent}
             getPersonName={getPersonName}
           />
+
+          {highlightedId && (
+            <div className="highlight-bar no-print" role="status">
+              <span>
+                <strong>{getPersonName(highlightedId)}</strong>{' '}
+                aparece {highlightedCount} {highlightedCount === 1 ? 'vez' : 'veces'} en el mes
+              </span>
+              <button className="btn-secondary btn-sm" onClick={() => setHighlightedId('')}>
+                Quitar resaltado
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="empty-state no-print">
@@ -238,6 +258,8 @@ interface TableProps {
   config: AppConfig;
   people: Person[];
   counts: Map<string, number>;
+  highlightedId: string;
+  onHighlight: (id: string) => void;
   onUpdateAssignment: (eventId: string, roleId: string, idx: number, personId: string) => void;
   onToggleCancelled: (eventId: string) => void;
   onUpdateCancelMessage: (eventId: string, msg: string) => void;
@@ -251,6 +273,8 @@ function ScheduleTable({
   config,
   people,
   counts,
+  highlightedId,
+  onHighlight,
   onUpdateAssignment,
   onToggleCancelled,
   onUpdateCancelMessage,
@@ -341,6 +365,8 @@ function ScheduleTable({
                                     role={role}
                                     takenIds={takenIds}
                                     counts={counts}
+                                    highlightedId={highlightedId}
+                                    onHighlight={onHighlight}
                                     onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
                                     getPersonName={(id) => {
                                       const base = getPersonName(id);
@@ -372,6 +398,8 @@ function ScheduleTable({
                                     role={role}
                                     takenIds={takenIds}
                                     counts={counts}
+                                    highlightedId={highlightedId}
+                                    onHighlight={onHighlight}
                                     onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
                                     getPersonName={getPersonName}
                                   />

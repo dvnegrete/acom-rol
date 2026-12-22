@@ -15,7 +15,10 @@ interface PersonSelectProps {
   takenIds: string[];
   /** Asignaciones de cada persona en el programa del mes. */
   counts: Map<string, number>;
+  /** Persona resaltada actualmente en todo el programa. */
+  highlightedId: string;
   onChange: (id: string) => void;
+  onHighlight: (id: string) => void;
   getPersonName: (id: string) => ReactNode;
 }
 
@@ -25,7 +28,9 @@ export default function PersonSelect({
   role,
   takenIds,
   counts,
+  highlightedId,
   onChange,
+  onHighlight,
   getPersonName,
 }: PersonSelectProps) {
   const [pickerStyle, setPickerStyle] = useState<CSSProperties | null>(null);
@@ -51,9 +56,11 @@ export default function PersonSelect({
 
     suggestedRef.current = { last: nextId, ids: [...seen.filter((id) => id !== nextId), nextId] };
     onChange(nextId);
+    onHighlight(nextId);
   };
 
   const openPicker = () => {
+    onHighlight(value);
     const rect = buttonRef.current!.getBoundingClientRect();
     const viewportWidth = document.documentElement.clientWidth;
     const openUp = window.innerHeight - rect.bottom < PICKER_HEIGHT && rect.top > PICKER_HEIGHT;
@@ -67,11 +74,13 @@ export default function PersonSelect({
     });
   };
 
+  const highlighted = value !== '' && value === highlightedId;
+
   return (
     <span className="person-slot">
       <button
         ref={buttonRef}
-        className={`person-btn ${!value ? 'person-btn--empty' : ''}`}
+        className={`person-btn ${!value ? 'person-btn--empty' : ''} ${highlighted ? 'person-btn--highlight' : ''}`}
         onClick={openPicker}
         aria-haspopup="listbox"
         title="Clic para buscar y seleccionar"
@@ -101,6 +110,7 @@ export default function PersonSelect({
             counts={counts}
             onSelect={(id) => {
               onChange(id);
+              onHighlight(id);
               setPickerStyle(null);
               buttonRef.current?.focus();
             }}

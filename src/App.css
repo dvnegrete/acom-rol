@@ -488,6 +488,38 @@ input:focus, select:focus {
   transform: none;
 }
 
+/* Persona resaltada en todo el programa (solo en pantalla) */
+@media screen {
+  .person-btn--highlight,
+  .person-btn--highlight:hover {
+    background: #fde68a;
+    border: 1px solid #d97706;
+    color: #78350f;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+}
+
+.highlight-bar {
+  position: sticky;
+  bottom: .75rem;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin-top: .75rem;
+  padding: .5rem .75rem;
+  background: #fffbeb;
+  border: 1px solid #d97706;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: #78350f;
+  font-size: .85rem;
+}
+
 /* Lista con buscador para elegir persona */
 .person-picker {
   position: absolute;
@@ -778,6 +810,7 @@ input:focus, select:focus {
 
   /* Nombres como texto plano */
   .person-btn {
+    transition: none;
     display: block;
     border: none;
     padding: 0;
