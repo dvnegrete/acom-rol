@@ -491,7 +491,7 @@ input:focus, select:focus {
   print-color-adjust: exact;
 }
 .schedule-table tbody .row-highlighted td.cell-day { border-left: 4px solid var(--event-border); }
-.row-highlighted .label-puerta,
+.row-highlighted .slot-label,
 .row-highlighted .person-btn--empty,
 .row-highlighted .btn-suggest { color: var(--event-text); }
 
@@ -655,7 +655,7 @@ input:focus, select:focus {
 .person-picker-count { font-size: .75rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .person-picker-empty { padding: .5rem; font-size: .8rem; color: var(--text-muted); }
 
-.label-puerta {
+.slot-label {
   color: var(--primary);
   /* font-weight: 700;
   font-size: .78rem; */
@@ -951,7 +951,7 @@ input:focus, select:focus {
   .cleaning-print-text { display: block; font-size: 10pt; line-height: 1.3; }
   .cleaning-print-text span { display: block; }
 
-  .label-puerta {
+  .slot-label {
     color: var(--header-bg);
     font-weight: 700;
     -webkit-print-color-adjust: exact;

@@ -131,6 +131,10 @@ export default function ConfigPage() {
       {/* Roles */}
       <section className="card">
         <h3>Roles / Puestos</h3>
+        <p className="hint">
+          Si el nombre de un puesto de acomodador incluye «puerta» o «micrófono», esa indicación
+          aparece junto a la persona en el programa.
+        </p>
 
         <table className="data-table">
           <thead>

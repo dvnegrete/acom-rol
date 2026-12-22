@@ -6,7 +6,7 @@ import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
 import RowAction, { Icon } from '../components/RowAction';
 import type { RotationHistory } from '../utils';
-import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO, weekStart } from '../utils';
+import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, normalizeText, toISO, weekStart } from '../utils';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -28,6 +28,14 @@ const setAssignment = (list: Assignment[], roleId: string, idx: number, personId
     i === idx ? personId : current[i] ?? ''
   );
   return [...list.filter((a) => a.roleId !== roleId), { roleId, personIds }];
+};
+
+/** Indicación junto al nombre del acomodador, según el nombre de su puesto. */
+const slotLabel = (roleName: string) => {
+  const name = normalizeText(roleName);
+  if (name.includes('puerta')) return 'puerta';
+  if (name.includes('microfono')) return 'micrófono';
+  return '';
 };
 
 interface SchedulePageProps {
@@ -445,9 +453,6 @@ function ScheduleTable({
   // Columnas visibles: 1 para todos los ushers (si hay) + una por cada otro rol + limpieza
   const visibleRoleCols = (usherRoles.length > 0 ? 1 : 0) + nonUsherRoles.length + (cleaning ? 1 : 0);
 
-  const isPuerta = (role: { name: string }) =>
-    role.name.toLowerCase().includes('puerta');
-
   return (
     <div className="table-wrapper">
       <p className="actions-legend no-print">
@@ -553,7 +558,7 @@ function ScheduleTable({
                           <td className="cell-assignment cell-ushers">
                             {usherRoles.map((role) => {
                               const assignment = ev.assignments.find((a) => a.roleId === role.id);
-                              const esPuerta = isPuerta(role);
+                              const label = slotLabel(role.name);
                               return Array.from({ length: role.count }, (_, i) => {
                                 const slotValue = assignment?.personIds[i] ?? '';
                                 const takenIds = eventTakenIds.filter((id) => id !== slotValue);
@@ -572,8 +577,8 @@ function ScheduleTable({
                                     getPersonName={(id) => {
                                       const base = getPersonName(id);
                                       if (!base) return base;
-                                      return esPuerta
-                                        ? <>{base} <span className="label-puerta">(puerta)</span></>
+                                      return label
+                                        ? <>{base} <span className="slot-label">({label})</span></>
                                         : base;
                                     }}
                                   />
