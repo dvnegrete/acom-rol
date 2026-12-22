@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 
 export type Theme = 'light' | 'dark';
 
-/* El script de index.html usa la misma clave para aplicar el tema antes del primer pintado. */
-const STORAGE_KEY = 'theme';
+/* El script de index.html usa la misma clave para aplicar el tema antes del primer pintado.
+   Lleva el nombre de la app porque en GitHub Pages los proyectos comparten almacenamiento. */
+const STORAGE_KEY = 'acom-rol-theme';
 
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
 const systemTheme = (): Theme => (systemDark.matches ? 'dark' : 'light');

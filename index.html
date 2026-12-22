@@ -9,7 +9,7 @@
       // Aplica el tema antes del primer pintado para evitar un destello (ver src/theme.ts)
       (function () {
         var theme = null;
-        try { theme = localStorage.getItem('theme'); } catch (e) { /* almacenamiento bloqueado */ }
+        try { theme = localStorage.getItem('acom-rol-theme'); } catch (e) { /* almacenamiento bloqueado */ }
         if (theme !== 'light' && theme !== 'dark') {
           theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
