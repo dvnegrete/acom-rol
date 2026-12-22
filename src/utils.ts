@@ -82,12 +82,47 @@ export function countAssignments(events: ScheduleEvent[]): Map<string, number> {
   return counts;
 }
 
+/** Participación en los meses anteriores, para dar continuidad a la rotación. */
+export interface RotationHistory {
+  counts: Map<string, number>;
+  /** Última fecha ("YYYY-MM-DD") en que participó cada persona. */
+  lastDates: Map<string, string>;
+}
+
+export const EMPTY_HISTORY: RotationHistory = { counts: new Map(), lastDates: new Map() };
+
+export function buildHistory(previous: MonthSchedule[]): RotationHistory {
+  const events = previous.flatMap((s) => s.events);
+  const lastDates = new Map<string, string>();
+  for (const ev of events) {
+    if (ev.cancelled) continue;
+    for (const id of ev.assignments.flatMap((a) => a.personIds)) {
+      if (id && ev.date > (lastDates.get(id) ?? '')) lastDates.set(id, ev.date);
+    }
+  }
+  return { counts: countAssignments(events), lastDates };
+}
+
+/**
+ * Orden de prioridad para asignar: primero quien menos ha participado este mes
+ * (según su peso de rotación). Los empates se resuelven con los meses anteriores.
+ * El historial solo desempata para que alguien recién agregado no acapare el mes.
+ */
+export function compareRotation(counts: Map<string, number>, history: RotationHistory) {
+  const ratio = (c: Map<string, number>, p: Person) => (c.get(p.id) ?? 0) / p.rotationWeight;
+  return (a: Person, b: Person) =>
+    ratio(counts, a) - ratio(counts, b) ||
+    ratio(history.counts, a) - ratio(history.counts, b) ||
+    (history.lastDates.get(a.id) ?? '').localeCompare(history.lastDates.get(b.id) ?? '');
+}
+
 export function generateSchedule(
   year: number,
   month: number,
   eventDays: number[],
   roles: RoleConfig[],
-  people: Person[]
+  people: Person[],
+  history: RotationHistory
 ): MonthSchedule {
   const dates = getEventDates(year, month, eventDays);
   // Contadores de asignaciones acumuladas por persona
@@ -99,12 +134,7 @@ export function generateSchedule(
     const assignments: Assignment[] = roles.map((role) => {
       const pool = people
         .filter((p) => eligibleFor(p, role.type) && !taken.has(p.id))
-        .sort((a, b) => {
-          // Ordenar por: conteo_acumulado / peso_rotación (menor → tiene prioridad)
-          const ra = (counts.get(a.id) ?? 0) / a.rotationWeight;
-          const rb = (counts.get(b.id) ?? 0) / b.rotationWeight;
-          return ra - rb;
-        });
+        .sort(compareRotation(counts, history));
       const selected = pool.slice(0, role.count).map((p) => p.id);
       selected.forEach((id) => {
         taken.add(id);

@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Person, RoleConfig } from '../types';
-import { eligibleFor, normalizeText } from '../utils';
+import { compareRotation, eligibleFor, normalizeText } from '../utils';
+import type { RotationHistory } from '../utils';
 
 const PICKER_WIDTH = 280;
 const PICKER_HEIGHT = 340;
@@ -15,6 +16,8 @@ interface PersonSelectProps {
   takenIds: string[];
   /** Asignaciones de cada persona en el programa del mes. */
   counts: Map<string, number>;
+  /** Participación en meses anteriores, para desempatar la rotación. */
+  history: RotationHistory;
   /** Persona resaltada actualmente en todo el programa. */
   highlightedId: string;
   onChange: (id: string) => void;
@@ -28,6 +31,7 @@ export default function PersonSelect({
   role,
   takenIds,
   counts,
+  history,
   highlightedId,
   onChange,
   onHighlight,
@@ -45,11 +49,9 @@ export default function PersonSelect({
   const suggest = () => {
     // Si la casilla cambió por otra vía (manual, regenerar), el recorrido empieza de nuevo
     const seen = suggestedRef.current.last === value ? suggestedRef.current.ids : [value];
-    const score = (p: Person) => (counts.get(p.id) ?? 0) / p.rotationWeight;
-    // Menor score = más prioritario (mismo criterio que generateSchedule)
     const [unseen] = available
       .filter((p) => !seen.includes(p.id))
-      .sort((a, b) => score(a) - score(b));
+      .sort(compareRotation(counts, history));
     // Agotada la lista, se repite el recorrido empezando por la sugerencia más antigua
     const nextId = unseen?.id ?? seen.find((id) => available.some((p) => p.id === id));
     if (!nextId) return;

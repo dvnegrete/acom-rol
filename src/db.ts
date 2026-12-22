@@ -56,5 +56,15 @@ export const configDB = {
 
 export const schedulesDB = {
   get: (id: string) => tx<MonthSchedule | undefined>('schedules', 'readonly', (s) => s.get(id)),
+  /** Programas guardados de los `count` meses anteriores al indicado. */
+  getPrevious: async (year: number, month: number, count: number): Promise<MonthSchedule[]> => {
+    const found = await Promise.all(
+      Array.from({ length: count }, (_, i) => {
+        const d = new Date(year, month - 2 - i, 1);
+        return schedulesDB.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+      })
+    );
+    return found.filter((s) => s !== undefined);
+  },
   put: (sch: MonthSchedule) => tx<IDBValidKey>('schedules', 'readwrite', (s) => s.put(sch)),
 };

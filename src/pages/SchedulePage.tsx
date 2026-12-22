@@ -2,10 +2,17 @@ import { useState, useEffect, Fragment } from 'react';
 import type { AppConfig, MonthSchedule, ScheduleEvent, Person } from '../types';
 import { configDB, schedulesDB, personsDB } from '../db';
 import PersonSelect from '../components/PersonSelect';
-import { countAssignments, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO } from '../utils';
+import type { RotationHistory } from '../utils';
+import { EMPTY_HISTORY, buildHistory, countAssignments, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO } from '../utils';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+/** Meses anteriores que se consideran para continuar la rotación. */
+const HISTORY_MONTHS = 3;
+
+const loadHistory = async (year: number, month: number) =>
+  buildHistory(await schedulesDB.getPrevious(year, month, HISTORY_MONTHS));
 
 interface SchedulePageProps {
   /** Informa si hay cambios sin guardar, para avisar antes de salir. */
@@ -20,6 +27,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
   const [people, setPeople] = useState<Person[]>([]);
   const [schedule, setSchedule] = useState<MonthSchedule | null>(null);
   const [saved, setSaved] = useState(false);
+  const [history, setHistory] = useState<RotationHistory>(EMPTY_HISTORY);
   /** Persona resaltada en todo el programa ('' = ninguna). */
   const [highlightedId, setHighlightedId] = useState('');
 
@@ -37,8 +45,9 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
   }, [dirty, onDirtyChange]);
 
   /** Muestra un programa que ya está guardado en la base de datos. */
-  const show = (sched: MonthSchedule) => {
+  const show = (sched: MonthSchedule, hist: RotationHistory) => {
     setSchedule(sched);
+    setHistory(hist);
     setHighlightedId('');
     setSaved(true);
   };
@@ -63,16 +72,17 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     if (!isShown && !confirmDiscard()) return;
 
     const existing = await schedulesDB.get(scheduleId);
+    const hist = await loadHistory(year, month);
     if (
       (existing || isShown) &&
       !confirm('Ya existe un programa para este mes. ¿Regenerar? Se reemplazará el programa guardado y se perderán sus cambios.')
     ) {
-      if (existing && !isShown) show(existing);
+      if (existing && !isShown) show(existing, hist);
       return;
     }
 
-    const newSched = generateSchedule(year, month, config.eventDays, config.roles, people);
-    show(newSched);
+    const newSched = generateSchedule(year, month, config.eventDays, config.roles, people, hist);
+    show(newSched, hist);
     await persist(newSched);
   };
 
@@ -83,7 +93,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       return;
     }
     if (!confirmDiscard()) return;
-    show(existing);
+    show(existing, await loadHistory(year, month));
   };
 
   const persist = async (sched: MonthSchedule) => {
@@ -251,6 +261,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
             config={config}
             people={people}
             counts={counts}
+            history={history}
             highlightedId={highlightedId}
             onHighlight={setHighlightedId}
             onUpdateAssignment={updateAssignment}
@@ -289,6 +300,7 @@ interface TableProps {
   config: AppConfig;
   people: Person[];
   counts: Map<string, number>;
+  history: RotationHistory;
   highlightedId: string;
   onHighlight: (id: string) => void;
   onUpdateAssignment: (eventId: string, roleId: string, idx: number, personId: string) => void;
@@ -304,6 +316,7 @@ function ScheduleTable({
   config,
   people,
   counts,
+  history,
   highlightedId,
   onHighlight,
   onUpdateAssignment,
@@ -396,6 +409,7 @@ function ScheduleTable({
                                     role={role}
                                     takenIds={takenIds}
                                     counts={counts}
+                                    history={history}
                                     highlightedId={highlightedId}
                                     onHighlight={onHighlight}
                                     onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
@@ -429,6 +443,7 @@ function ScheduleTable({
                                     role={role}
                                     takenIds={takenIds}
                                     counts={counts}
+                                    history={history}
                                     highlightedId={highlightedId}
                                     onHighlight={onHighlight}
                                     onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
