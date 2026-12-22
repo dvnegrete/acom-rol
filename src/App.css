@@ -365,6 +365,8 @@ input:focus, select:focus {
 
 .schedule-table tbody tr:nth-child(odd) td { background: var(--card); }
 .schedule-table tbody tr:nth-child(even) td { background: var(--surface); }
+.schedule-table tbody tr.row-with-talk td,
+.schedule-table tbody tr.row-talk td { background: var(--card); }
 .schedule-table tbody tr:hover td { background: var(--primary-light); }
 
 .th-count { font-size: .65rem; opacity: .75; font-weight: 400; letter-spacing: 0; text-transform: none; }
@@ -400,6 +402,12 @@ input:focus, select:focus {
 }
 .cleaning-select + .cleaning-select { margin-top: .25rem; }
 .cleaning-print-text { display: none; }
+
+/* Título del discurso: segunda fila de la reunión de fin de semana */
+.talk-title { display: flex; align-items: center; gap: .5rem; }
+.talk-label { font-weight: 600; font-size: .82rem; white-space: nowrap; }
+.talk-input { flex: 1; min-width: 0; padding: .25rem .5rem; }
+.talk-print-text { display: none; }
 
 /* Fila cancelada */
 .row-cancelled td { background: var(--cancelled-bg) !important; }
@@ -955,6 +963,11 @@ input:focus, select:focus {
     print-color-adjust: exact;
   }
 
+  .row-with-talk, .row-highlighted:has(+ .row-talk) { break-after: avoid; }
+  .talk-title { display: block; font-size: 9pt; line-height: 1.25; }
+  .talk-label { font-size: inherit; }
+  .talk-print-text { display: inline; margin-left: .3rem; }
+
   .cancel-input { display: none; }
   .cancel-print-text { display: inline; }
 
@@ -965,7 +978,7 @@ input:focus, select:focus {
   .schedule-table .col-cleaning { width: 2.2cm; }
   .cell-cleaning { vertical-align: middle !important; }
   /* Un texto largo de evento baja de línea; no ensancha la tabla */
-  .cell-special, .cell-cancel { max-width: 0; }
+  .cell-special, .cell-cancel, .cell-talk { max-width: 0; }
   .cleaning-print-text { display: block; font-size: 9pt; line-height: 1.25; }
   .cleaning-print-text span { display: block; }
 

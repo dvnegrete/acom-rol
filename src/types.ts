@@ -82,6 +82,8 @@ export interface ScheduleEvent {
   /** Reunión resaltada con el color de los eventos especiales. */
   highlighted?: boolean;
   cancelMessage: string;
+  /** Título del discurso (reuniones de fin de semana). */
+  talkTitle?: string;
   assignments: Assignment[];
   /** Números de grupo asignados a la limpieza (0 = sin asignar). */
   cleaning?: number[];

@@ -6,7 +6,7 @@ import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
 import RowAction, { Icon } from '../components/RowAction';
 import type { RotationHistory } from '../utils';
-import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, formatShortDate, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, normalizeText, toISO, weekStart } from '../utils';
+import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, formatShortDate, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, hasTalk, normalizeText, toISO, weekStart } from '../utils';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -219,6 +219,17 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     setSaved(false);
   };
 
+  const updateTalkTitle = (eventId: string, talkTitle: string) => {
+    setSchedule((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        events: prev.events.map((ev) => (ev.id === eventId ? { ...ev, talkTitle } : ev)),
+      };
+    });
+    setSaved(false);
+  };
+
   const updateCancelMessage = (eventId: string, msg: string) => {
     setSchedule((prev) => {
       if (!prev) return prev;
@@ -361,6 +372,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
             onToggleCancelled={toggleCancelled}
             onToggleHighlighted={toggleHighlighted}
             onUpdateCancelMessage={updateCancelMessage}
+            onUpdateTalkTitle={updateTalkTitle}
             onAddEvent={openNewEvent}
             onEditEvent={openEditEvent}
             onRemoveEvent={removeEvent}
@@ -415,6 +427,7 @@ interface TableProps {
   onToggleCancelled: (eventId: string) => void;
   onToggleHighlighted: (eventId: string) => void;
   onUpdateCancelMessage: (eventId: string, msg: string) => void;
+  onUpdateTalkTitle: (eventId: string, title: string) => void;
   /** Recibe el lunes de la semana (YYYY-MM-DD). */
   onAddEvent: (week: string) => void;
   onEditEvent: (ev: ScheduleEvent) => void;
@@ -435,6 +448,7 @@ function ScheduleTable({
   onToggleCancelled,
   onToggleHighlighted,
   onUpdateCancelMessage,
+  onUpdateTalkTitle,
   onAddEvent,
   onEditEvent,
   onRemoveEvent,
@@ -489,150 +503,174 @@ function ScheduleTable({
             <Fragment key={week}>
               {events.map((ev, idx) => {
                 const date = fromISO(ev.date);
+                const talk = hasTalk(ev);
+                // Día, fecha y acciones abarcan también la fila del discurso
+                const span = talk ? 2 : 1;
                 const eventTakenIds = ev.assignments.flatMap((a) => a.personIds).filter(Boolean);
                 return (
-                  <tr key={ev.id} className={
-                      ev.name
-                        ? 'row-special'
-                        : ev.cancelled
-                          ? 'row-cancelled'
-                          : ev.highlighted
-                            ? 'row-highlighted'
-                            : ''
-                    }>
-                    {idx === 0 && (
-                      <td rowSpan={events.length} className="cell-week">{week}</td>
-                    )}
+                  <Fragment key={ev.id}>
+                    <tr className={
+                        ev.name
+                          ? 'row-special'
+                          : ev.cancelled
+                            ? 'row-cancelled'
+                            : ev.highlighted
+                              ? 'row-highlighted'
+                              : talk
+                                ? 'row-with-talk'
+                                : ''
+                      }>
+                      {idx === 0 && (
+                        <td rowSpan={events.length + events.filter(hasTalk).length} className="cell-week">{week}</td>
+                      )}
 
-                    {ev.name ? (
-                      <td colSpan={2 + visibleRoleCols} className="cell-special">
-                        <span className="special-date">{formatDateRange(ev.date, ev.endDate)}</span>
-                        <span className="special-name">{ev.name}</span>
-                      </td>
-                    ) : ev.cancelled ? (
-                      <td colSpan={2 + visibleRoleCols} className="cell-cancel">
-                        <span className="cancel-x">✕</span>
-                        <input
-                          className="cancel-input"
-                          value={ev.cancelMessage}
-                          placeholder="Descripción (ej: No hay reunión)"
-                          onChange={(e) => onUpdateCancelMessage(ev.id, e.target.value)}
-                        />
-                        <span className="cancel-print-text">{ev.cancelMessage || 'Evento cancelado'}</span>
-                      </td>
-                    ) : (
-                      <>
-                        <td className="cell-day">{getDayShort(date)}</td>
-                        <td className="cell-date">{formatShortDate(date)}</td>
+                      {ev.name ? (
+                        <td colSpan={2 + visibleRoleCols} className="cell-special">
+                          <span className="special-date">{formatDateRange(ev.date, ev.endDate)}</span>
+                          <span className="special-name">{ev.name}</span>
+                        </td>
+                      ) : ev.cancelled ? (
+                        <td colSpan={2 + visibleRoleCols} className="cell-cancel">
+                          <span className="cancel-x">✕</span>
+                          <input
+                            className="cancel-input"
+                            value={ev.cancelMessage}
+                            placeholder="Descripción (ej: No hay reunión)"
+                            onChange={(e) => onUpdateCancelMessage(ev.id, e.target.value)}
+                          />
+                          <span className="cancel-print-text">{ev.cancelMessage || 'Evento cancelado'}</span>
+                        </td>
+                      ) : (
+                        <>
+                          <td rowSpan={span} className="cell-day">{getDayShort(date)}</td>
+                          <td rowSpan={span} className="cell-date">{formatShortDate(date)}</td>
 
-                        {/* Celda individual por cada rol no-usher */}
-                        {nonUsherRoles.map((role) => {
-                          const assignment = ev.assignments.find((a) => a.roleId === role.id);
-                          return (
-                            <td key={role.id} className="cell-assignment">
-                              {Array.from({ length: role.count }, (_, i) => {
-                                const slotValue = assignment?.personIds[i] ?? '';
-                                const takenIds = eventTakenIds.filter((id) => id !== slotValue);
-                                return (
-                                  <PersonSelect
-                                    key={i}
-                                    value={slotValue}
-                                    people={people}
-                                    role={role}
-                                    takenIds={takenIds}
-                                    counts={counts}
-                                    history={history}
-                                    highlightedId={highlightedId}
-                                    onHighlight={onHighlight}
-                                    onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
-                                    getPersonName={getPersonName}
-                                  />
-                                );
+                          {/* Celda individual por cada rol no-usher */}
+                          {nonUsherRoles.map((role) => {
+                            const assignment = ev.assignments.find((a) => a.roleId === role.id);
+                            return (
+                              <td key={role.id} className="cell-assignment">
+                                {Array.from({ length: role.count }, (_, i) => {
+                                  const slotValue = assignment?.personIds[i] ?? '';
+                                  const takenIds = eventTakenIds.filter((id) => id !== slotValue);
+                                  return (
+                                    <PersonSelect
+                                      key={i}
+                                      value={slotValue}
+                                      people={people}
+                                      role={role}
+                                      takenIds={takenIds}
+                                      counts={counts}
+                                      history={history}
+                                      highlightedId={highlightedId}
+                                      onHighlight={onHighlight}
+                                      onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
+                                      getPersonName={getPersonName}
+                                    />
+                                  );
+                                })}
+                              </td>
+                            );
+                          })}
+
+                          {/* Celda única con todos los acomodadores */}
+                          {usherRoles.length > 0 && (
+                            <td className="cell-assignment cell-ushers">
+                              {usherRoles.map((role) => {
+                                const assignment = ev.assignments.find((a) => a.roleId === role.id);
+                                const label = slotLabel(role.name);
+                                return Array.from({ length: role.count }, (_, i) => {
+                                  const slotValue = assignment?.personIds[i] ?? '';
+                                  const takenIds = eventTakenIds.filter((id) => id !== slotValue);
+                                  return (
+                                    <PersonSelect
+                                      key={`${role.id}-${i}`}
+                                      value={slotValue}
+                                      people={people}
+                                      role={role}
+                                      takenIds={takenIds}
+                                      counts={counts}
+                                      history={history}
+                                      highlightedId={highlightedId}
+                                      onHighlight={onHighlight}
+                                      onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
+                                      getPersonName={(id) => {
+                                        const base = getPersonName(id);
+                                        if (!base) return base;
+                                        return label
+                                          ? <>{base} <span className="slot-label">({label})</span></>
+                                          : base;
+                                      }}
+                                    />
+                                  );
+                                });
                               })}
                             </td>
-                          );
-                        })}
+                          )}
 
-                        {/* Celda única con todos los acomodadores */}
-                        {usherRoles.length > 0 && (
-                          <td className="cell-assignment cell-ushers">
-                            {usherRoles.map((role) => {
-                              const assignment = ev.assignments.find((a) => a.roleId === role.id);
-                              const label = slotLabel(role.name);
-                              return Array.from({ length: role.count }, (_, i) => {
-                                const slotValue = assignment?.personIds[i] ?? '';
-                                const takenIds = eventTakenIds.filter((id) => id !== slotValue);
-                                return (
-                                  <PersonSelect
-                                    key={`${role.id}-${i}`}
-                                    value={slotValue}
-                                    people={people}
-                                    role={role}
-                                    takenIds={takenIds}
-                                    counts={counts}
-                                    history={history}
-                                    highlightedId={highlightedId}
-                                    onHighlight={onHighlight}
-                                    onChange={(id) => onUpdateAssignment(ev.id, role.id, i, id)}
-                                    getPersonName={(id) => {
-                                      const base = getPersonName(id);
-                                      if (!base) return base;
-                                      return label
-                                        ? <>{base} <span className="slot-label">({label})</span></>
-                                        : base;
-                                    }}
-                                  />
-                                );
-                              });
-                            })}
-                          </td>
-                        )}
+                          {cleaning && (
+                            <td className="cell-cleaning">
+                              <CleaningCell
+                                value={ev.cleaning ?? []}
+                                cleaning={cleaning}
+                                onChange={(i, group) => onUpdateCleaning(ev.id, i, group)}
+                              />
+                            </td>
+                          )}
+                        </>
+                      )}
 
-                        {cleaning && (
-                          <td className="cell-cleaning">
-                            <CleaningCell
-                              value={ev.cleaning ?? []}
-                              cleaning={cleaning}
-                              onChange={(i, group) => onUpdateCleaning(ev.id, i, group)}
+                      <td rowSpan={span} className="cell-row-actions no-print">
+                        <div className="row-actions">
+                          {!ev.name && !ev.cancelled && (
+                            <RowAction
+                              icon="star"
+                              label={ev.highlighted ? 'Quitar resaltado de la reunión' : 'Resaltar reunión'}
+                              pressed={ev.highlighted ?? false}
+                              onClick={() => onToggleHighlighted(ev.id)}
                             />
-                          </td>
-                        )}
-                      </>
-                    )}
+                          )}
+                          {ev.name ? (
+                            <RowAction icon="edit" label="Editar evento" onClick={() => onEditEvent(ev)} />
+                          ) : ev.cancelled ? (
+                            <RowAction
+                              icon="restore"
+                              label="Restaurar reunión"
+                              onClick={() => onToggleCancelled(ev.id)}
+                            />
+                          ) : (
+                            <RowAction
+                              icon="cancel"
+                              label="Cancelar reunión (la fila queda con un aviso)"
+                              onClick={() => onToggleCancelled(ev.id)}
+                            />
+                          )}
+                          <RowAction
+                            icon="trash"
+                            label="Eliminar la fila del programa"
+                            onClick={() => onRemoveEvent(ev.id)}
+                          />
+                        </div>
+                      </td>
+                    </tr>
 
-                    <td className="cell-row-actions no-print">
-                      <div className="row-actions">
-                        {!ev.name && !ev.cancelled && (
-                          <RowAction
-                            icon="star"
-                            label={ev.highlighted ? 'Quitar resaltado de la reunión' : 'Resaltar reunión'}
-                            pressed={ev.highlighted ?? false}
-                            onClick={() => onToggleHighlighted(ev.id)}
-                          />
-                        )}
-                        {ev.name ? (
-                          <RowAction icon="edit" label="Editar evento" onClick={() => onEditEvent(ev)} />
-                        ) : ev.cancelled ? (
-                          <RowAction
-                            icon="restore"
-                            label="Restaurar reunión"
-                            onClick={() => onToggleCancelled(ev.id)}
-                          />
-                        ) : (
-                          <RowAction
-                            icon="cancel"
-                            label="Cancelar reunión (la fila queda con un aviso)"
-                            onClick={() => onToggleCancelled(ev.id)}
-                          />
-                        )}
-                        <RowAction
-                          icon="trash"
-                          label="Eliminar la fila del programa"
-                          onClick={() => onRemoveEvent(ev.id)}
-                        />
-                      </div>
-                    </td>
-                  </tr>
+                    {talk && (
+                      <tr className={`row-talk ${ev.highlighted ? 'row-highlighted' : ''}`}>
+                        <td colSpan={visibleRoleCols} className="cell-talk">
+                          <label className="talk-title">
+                            <span className="talk-label">Título del Discurso:</span>
+                            <input
+                              className="talk-input no-print"
+                              value={ev.talkTitle ?? ''}
+                              placeholder="Escribe el título"
+                              onChange={(e) => onUpdateTalkTitle(ev.id, e.target.value)}
+                            />
+                            <span className="talk-print-text">{ev.talkTitle}</span>
+                          </label>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })}
 
