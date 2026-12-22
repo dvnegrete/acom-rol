@@ -794,6 +794,9 @@ input:focus, select:focus {
   font-weight: 500;
 }
 
+/* ── Buscador de la lista ───────────────────────────────────────────────── */
+.people-search { display: block; width: 100%; max-width: 360px; margin-top: .75rem; }
+
 /* ── Filtro por rol ─────────────────────────────────────────────────────── */
 .role-filter {
   display: flex;

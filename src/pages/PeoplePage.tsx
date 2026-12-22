@@ -3,6 +3,7 @@ import type { Person } from '../types';
 import { PERSON_ROLES } from '../types';
 import { exportBackup, isBackup, parseBackup } from '../backup';
 import { personsDB, replaceAll, schedulesDB } from '../db';
+import { normalizeText } from '../utils';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -146,6 +147,7 @@ export default function PeoplePage() {
   const [editing, setEditing]     = useState(false);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [filterRole, setFilterRole] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = () =>
@@ -258,7 +260,10 @@ export default function PeoplePage() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   const noFunctions = (p: Person) => !p.canBeUsher && !p.canBePresidente && !p.canBeLector;
-  const visiblePeople = filterRole ? people.filter((p) => p.role === filterRole) : people;
+  const search = normalizeText(query);
+  const visiblePeople = people.filter(
+    (p) => (!filterRole || p.role === filterRole) && normalizeText(p.name).includes(search)
+  );
 
   return (
     <div className="page">
@@ -384,6 +389,19 @@ export default function PeoplePage() {
           </div>
         )}
 
+        {/* ── Buscador ── */}
+        {people.length > 0 && (
+          <input
+            type="search"
+            className="people-search"
+            aria-label="Buscar en la lista de personas"
+            placeholder="Buscar por nombre…"
+            autoComplete="off"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
+
         {/* ── Filtro por rol ── */}
         {people.length > 0 && (
           <div className="role-filter">
@@ -412,6 +430,12 @@ export default function PeoplePage() {
 
         {people.length === 0 ? (
           <p className="empty" style={{ marginTop: '1rem' }}>No hay personas registradas.</p>
+        ) : visiblePeople.length === 0 ? (
+          <p className="empty" role="status" style={{ marginTop: '1rem' }}>
+            {search
+              ? `Nadie coincide con «${query.trim()}»${filterRole ? ' en este rol' : ''}.`
+              : 'No hay personas con este rol.'}
+          </p>
         ) : (
           <table className="data-table people-table" style={{ marginTop: '0.5rem' }}>
             <thead>

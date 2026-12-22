@@ -186,6 +186,7 @@
   /* ── Formularios ───────────────────────────────────────────── */
   .person-form-grid,
   .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .people-search { max-width: none; }
   .functions-fieldset { grid-column: auto; min-width: 0; }
   .form-row > input:not([type='number']) { flex: 1 1 100%; }
   .form-row > select,
