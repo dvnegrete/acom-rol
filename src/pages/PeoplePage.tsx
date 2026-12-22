@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import type { Person } from '../types';
 import { PERSON_ROLES } from '../types';
+import { exportBackup } from '../backup';
 import { personsDB } from '../db';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -186,6 +187,23 @@ export default function PeoplePage() {
     load();
   };
 
+  // ── Exportar ──────────────────────────────────────────────────────────────
+
+  const showMsg = (ok: boolean, text: string) => {
+    setImportMsg({ ok, text });
+    setTimeout(() => setImportMsg(null), 7000);
+  };
+
+  const handleExport = async () => {
+    try {
+      if (await exportBackup()) {
+        showMsg(true, '✓ Respaldo listo: incluye personas, configuración y programas guardados');
+      }
+    } catch {
+      showMsg(false, 'No se pudo crear el respaldo.');
+    }
+  };
+
   // ── CSV import ────────────────────────────────────────────────────────────
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -195,8 +213,7 @@ export default function PeoplePage() {
     load();
     const text = `✓ ${result.imported} persona(s) importada(s) — funciones pendientes de configurar` +
       (result.errors.length ? `  ·  ${result.errors.length} error(es)` : '');
-    setImportMsg({ ok: result.errors.length === 0, text });
-    setTimeout(() => setImportMsg(null), 7000);
+    showMsg(result.errors.length === 0, text);
     if (fileRef.current) fileRef.current.value = '';
   };
 
@@ -298,6 +315,13 @@ export default function PeoplePage() {
             <button className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
               ↑ Importar CSV
             </button>
+            <button
+              className="btn-secondary btn-sm"
+              onClick={handleExport}
+              title="Respaldo de personas, configuración y programas para llevarlo a otro navegador"
+            >
+              ↓ Exportar
+            </button>
             <a className="btn-outline btn-sm"
               href={`data:text/csv;charset=utf-8,${encodeURIComponent(
                 '# Columnas: Nombre, Rol, Activo\n' +
@@ -309,7 +333,7 @@ export default function PeoplePage() {
                 'Ana Torres,PNB,NO'
               )}`}
               download="personas_ejemplo.csv">
-              ↓ Ejemplo
+              Ejemplo CSV
             </a>
           </div>
         </div>

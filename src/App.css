@@ -699,7 +699,7 @@ input:focus, select:focus {
   gap: .5rem;
 }
 
-.import-area { display: flex; gap: .4rem; align-items: center; }
+.import-area { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
 .import-area a { text-decoration: none; padding: .25rem .6rem; }
 
 .import-msg {

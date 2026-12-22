@@ -56,6 +56,7 @@ export const configDB = {
 
 export const schedulesDB = {
   get: (id: string) => tx<MonthSchedule | undefined>('schedules', 'readonly', (s) => s.get(id)),
+  getAll: () => tx<MonthSchedule[]>('schedules', 'readonly', (s) => s.getAll()),
   /** Programas guardados de los `count` meses anteriores al indicado. */
   getPrevious: async (year: number, month: number, count: number): Promise<MonthSchedule[]> => {
     const found = await Promise.all(
