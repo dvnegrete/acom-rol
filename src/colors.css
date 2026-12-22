@@ -1,0 +1,126 @@
+/* ═══════════════════════════════════════════════════════════════
+   Colores de la aplicación — único lugar donde se escriben valores.
+
+   1. Paleta: los tonos disponibles.
+   2. Usos: qué tono lleva cada parte. El resto del CSS solo usa estos.
+
+   Para cambiar el color de algo, apunta su variable de uso a otro
+   tono de la paleta. Ej.: --event-bg: var(--amber-200);
+═══════════════════════════════════════════════════════════════ */
+:root {
+  /* ── 1. Paleta ─────────────────────────────────────────────── */
+  --white: #ffffff;
+  --black: #000000;
+
+  --slate-50: #f8fafc;
+  --slate-100: #f1f5f9;
+  --slate-200: #e2e8f0;
+  --slate-300: #cbd5e1;
+  --slate-500: #64748b;
+  --slate-800: #1e293b;
+
+  --blue-50: #eff6ff;
+  --blue-100: #dbeafe;
+  --blue-600: #2563eb;
+  --blue-700: #1d4ed8;
+  --blue-900: #1e3a8a;
+
+  --green-50: #f0fdf4;
+  --green-200: #bbf7d0;
+  --green-500: #10b981;
+  --green-600: #059669;
+
+  --amber-50: #fffbeb;
+  --amber-100: #fef3c7;
+  --amber-200: #fde68a;
+  --amber-500: #f59e0b;
+  --amber-600: #d97706;
+  --amber-700: #b45309;
+  --amber-900: #78350f;
+
+  --red-50: #fef2f2;
+  --red-100: #fee2e2;
+  --red-200: #fecaca;
+  --red-500: #ef4444;
+
+  --violet-600: #7c3aed;
+
+  --purple-50: #fdf4ff;
+  --purple-600: #9333ea;
+
+  /* ── 2. Usos ───────────────────────────────────────────────── */
+  /* Generales */
+  --primary: var(--blue-600);
+  --primary-dark: var(--blue-700);
+  --primary-light: var(--blue-50);
+  --secondary: var(--slate-500);
+  --bg: var(--slate-100);
+  --card: var(--white);
+  --surface: var(--slate-50);
+  --surface-hover: var(--slate-200);
+  --border: var(--slate-200);
+  --border-strong: var(--slate-300);
+  --text: var(--slate-800);
+  --text-muted: var(--slate-500);
+  --text-faint: var(--slate-300);
+  --text-inverse: var(--white);
+
+  /* Estados */
+  --success: var(--green-500);
+  --success-bg: var(--green-50);
+  --success-border: var(--green-200);
+  --warning: var(--amber-500);
+  --warning-text: var(--amber-700);
+  --warning-bg: var(--amber-50);
+  --warning-bg-strong: var(--amber-100);
+  --warning-border: var(--amber-200);
+  --danger: var(--red-500);
+  --danger-bg: var(--red-50);
+  --danger-bg-strong: var(--red-100);
+  --danger-border: var(--red-200);
+
+  /* Tabla del programa */
+  --header-bg: var(--blue-900);
+  --week-bg: var(--blue-100);
+  --cancelled-bg: var(--red-50);
+  --cancelled-bg-print: var(--red-100);
+
+  /* Eventos especiales */
+  --event-bg: var(--amber-100);
+  --event-text: var(--amber-900);
+
+  /* Persona resaltada en el programa */
+  --highlight-bg: var(--amber-200);
+  --highlight-bar-bg: var(--amber-50);
+  --highlight-border: var(--amber-600);
+  --highlight-text: var(--amber-900);
+
+  /* Funciones: acomodador, presidente y lector */
+  --role-usher: var(--blue-600);
+  --role-usher-bg: var(--blue-50);
+  --role-supervisor: var(--green-600);
+  --role-supervisor-bg: var(--green-50);
+  --role-assistant: var(--purple-600);
+  --role-assistant-bg: var(--purple-50);
+
+  /* Jerarquía de las personas (en el orden de PERSON_ROLES) */
+  --hier-0: var(--blue-600);
+  --hier-0-bg: var(--blue-50);
+  --hier-1: var(--green-600);
+  --hier-1-bg: var(--green-50);
+  --hier-2: var(--violet-600);
+  --hier-2-bg: var(--purple-50);
+  --hier-3: var(--amber-700);
+  --hier-3-bg: var(--amber-100);
+
+  /* Impresión */
+  --print-text: var(--black);
+
+  /* Transparencias y sombras */
+  --focus-ring: rgba(37, 99, 235, .12);
+  --on-primary-overlay: rgba(255, 255, 255, .25);
+  --backdrop: rgba(15, 23, 42, .45);
+  --shadow: 0 1px 3px rgba(0, 0, 0, .08), 0 1px 2px rgba(0, 0, 0, .05);
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, .18);
+  --shadow-dialog: 0 12px 32px rgba(0, 0, 0, .25);
+}
