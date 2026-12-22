@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import ConfigPage from './pages/ConfigPage';
 import PeoplePage from './pages/PeoplePage';
 import SchedulePage from './pages/SchedulePage';
+import { useTheme } from './theme';
 import './App.css';
 
 type Tab = 'schedule' | 'people' | 'config';
@@ -12,9 +13,15 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'config', label: 'Configuración' },
 ];
 
+const SUN_ICON =
+  'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4';
+const MOON_ICON = 'M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z';
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('schedule');
   const [dirty, setDirty] = useState(false);
+  const { theme, toggleTheme } = useTheme();
+  const themeLabel = theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
 
   // Aviso del navegador al recargar o cerrar con cambios sin guardar
   useEffect(() => {
@@ -48,6 +55,17 @@ export default function App() {
               </button>
             ))}
           </nav>
+          <button
+            type="button"
+            className="theme-toggle"
+            title={themeLabel}
+            aria-label={themeLabel}
+            onClick={toggleTheme}
+          >
+            <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d={theme === 'dark' ? SUN_ICON : MOON_ICON} />
+            </svg>
+          </button>
         </div>
       </header>
 
