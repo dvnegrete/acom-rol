@@ -420,8 +420,9 @@ input:focus, select:focus {
 }
 .talk-row { display: flex; align-items: center; gap: .5rem; }
 .talk-title { flex: 1; min-width: 0; display: flex; align-items: center; gap: .5rem; }
-.talk-label { font-weight: 600; font-size: .82rem; white-space: nowrap; }
-.talk-input { flex: 1; min-width: 0; padding: .25rem .5rem; }
+.talk-label { font-weight: 400; font-size: .82rem; white-space: nowrap; }
+.talk-input { flex: 1; min-width: 0; padding: .25rem .5rem; font-weight: 700; }
+.talk-input::placeholder { font-weight: 400; }
 .talk-print-text { display: none; }
 
 /* Fila cancelada */
@@ -987,7 +988,7 @@ input:focus, select:focus {
   .talk-row { display: block; }
   .talk-title { display: block; font-size: 9pt; line-height: 1.25; }
   .talk-label { font-size: inherit; }
-  .talk-print-text { display: inline; margin-left: .3rem; }
+  .talk-print-text { display: inline; margin-left: .3rem; font-weight: 700; }
 
   .cancel-input { display: none; }
   .cancel-print-text { display: inline; }
