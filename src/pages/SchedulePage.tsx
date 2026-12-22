@@ -1,9 +1,11 @@
 import { useState, useEffect, Fragment } from 'react';
 import type { AppConfig, CleaningConfig, MonthSchedule, ScheduleEvent, Person } from '../types';
 import { configDB, schedulesDB, personsDB } from '../db';
+import EventDialog from '../components/EventDialog';
+import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
 import type { RotationHistory } from '../utils';
-import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO, weekStart } from '../utils';
+import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, toISO, weekStart } from '../utils';
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
@@ -13,6 +15,10 @@ const HISTORY_MONTHS = 3;
 
 const loadHistory = async (year: number, month: number) =>
   buildHistory(await schedulesDB.getPrevious(year, month, HISTORY_MONTHS));
+
+/** Por fecha; un evento especial va antes que la reunión del mismo día. */
+const sortEvents = (events: ScheduleEvent[]) =>
+  events.sort((a, b) => a.date.localeCompare(b.date) || Number(!a.name) - Number(!b.name));
 
 interface SchedulePageProps {
   /** Informa si hay cambios sin guardar, para avisar antes de salir. */
@@ -28,6 +34,8 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
   const [schedule, setSchedule] = useState<MonthSchedule | null>(null);
   const [saved, setSaved] = useState(false);
   const [history, setHistory] = useState<RotationHistory>(EMPTY_HISTORY);
+  /** Formulario de evento abierto; `id` indica el evento que se edita. */
+  const [eventForm, setEventForm] = useState<{ id?: string; initial: EventFormData } | null>(null);
   /** Persona resaltada en todo el programa ('' = ninguna). */
   const [highlightedId, setHighlightedId] = useState('');
 
@@ -146,7 +154,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
       return {
         ...prev,
         events: prev.events.map((ev) =>
-          ev.id === eventId || (weekly && weekStart(ev.date) === weekStart(target.date))
+          ev.id === eventId || (weekly && !ev.name && weekStart(ev.date) === weekStart(target.date))
             ? { ...ev, cleaning }
             : ev
         ),
@@ -196,40 +204,42 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
     setSaved(false);
   };
 
-  const addExtraEvent = (week: number, existingDates: string[]) => {
-    if (!schedule || !config) return;
-    const input = prompt(
-      `Día del mes para el evento adicional en la semana ${week} (1–31):`
-    );
-    if (!input) return;
-    const day = parseInt(input, 10);
-    if (isNaN(day) || day < 1 || day > 31) { alert('Día inválido.'); return; }
-    const dateObj = new Date(schedule.year, schedule.month - 1, day);
-    if (dateObj.getMonth() + 1 !== schedule.month) { alert('Ese día no existe en el mes.'); return; }
-    const dateStr = toISO(dateObj);
-    if (existingDates.includes(dateStr)) { alert('Ya existe un evento en esa fecha.'); return; }
+  const openNewEvent = (week: string) => {
+    if (!schedule) return;
+    const firstDay = toISO(new Date(schedule.year, schedule.month - 1, 1));
+    setEventForm({ initial: { name: '', date: week > firstDay ? week : firstDay } });
+  };
 
-    const newEvent: ScheduleEvent = {
-      id: `ev-extra-${Date.now()}`,
-      date: dateStr,
+  const openEditEvent = (ev: ScheduleEvent) =>
+    setEventForm({ id: ev.id, initial: { name: ev.name ?? '', date: ev.date, endDate: ev.endDate } });
+
+  const submitEvent = ({ name, date, endDate }: EventFormData) => {
+    if (!schedule || !config || !eventForm) return;
+    const event: ScheduleEvent = {
+      id: eventForm.id ?? `ev-extra-${Date.now()}`,
+      date,
       cancelled: false,
       cancelMessage: '',
-      assignments: config.roles.map((role) => ({
-        roleId: role.id,
-        personIds: Array(role.count).fill(''),
-      })),
-      // Con turno semanal, el día extra lo limpian los grupos de esa semana
-      cleaning:
-        config.cleaning?.frequency === 'week'
-          ? schedule.events.find((ev) => weekStart(ev.date) === weekStart(dateStr))?.cleaning
-          : undefined,
+      ...(name
+        ? { name, endDate, assignments: [] }
+        : {
+            assignments: config.roles.map((role) => ({
+              roleId: role.id,
+              personIds: Array(role.count).fill(''),
+            })),
+            // Con turno semanal, el día extra lo limpian los grupos de esa semana
+            cleaning:
+              config.cleaning?.frequency === 'week'
+                ? schedule.events.find((ev) => !ev.name && weekStart(ev.date) === weekStart(date))?.cleaning
+                : undefined,
+          }),
     };
-    setSchedule((prev) => {
-      if (!prev) return prev;
-      const events = [...prev.events, newEvent].sort((a, b) => a.date.localeCompare(b.date));
-      return { ...prev, events };
+    setSchedule({
+      ...schedule,
+      events: sortEvents([...schedule.events.filter((ev) => ev.id !== event.id), event]),
     });
     setSaved(false);
+    setEventForm(null);
   };
 
   const removeEvent = (eventId: string) => {
@@ -321,10 +331,23 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
             onUpdateCleaning={updateCleaning}
             onToggleCancelled={toggleCancelled}
             onUpdateCancelMessage={updateCancelMessage}
-            onAddExtraEvent={addExtraEvent}
+            onAddEvent={openNewEvent}
+            onEditEvent={openEditEvent}
             onRemoveEvent={removeEvent}
             getPersonName={getPersonName}
           />
+
+          {eventForm && (
+            <EventDialog
+              initial={eventForm.initial}
+              editing={eventForm.id !== undefined}
+              minDate={toISO(new Date(schedule.year, schedule.month - 1, 1))}
+              maxDate={toISO(new Date(schedule.year, schedule.month, 0))}
+              meetingDates={schedule.events.filter((ev) => !ev.name).map((ev) => ev.date)}
+              onSubmit={submitEvent}
+              onClose={() => setEventForm(null)}
+            />
+          )}
 
           {highlightedId && (
             <div className="highlight-bar no-print" role="status">
@@ -361,7 +384,9 @@ interface TableProps {
   onUpdateCleaning: (eventId: string, idx: number, group: number) => void;
   onToggleCancelled: (eventId: string) => void;
   onUpdateCancelMessage: (eventId: string, msg: string) => void;
-  onAddExtraEvent: (week: number, existingDates: string[]) => void;
+  /** Recibe el lunes de la semana (YYYY-MM-DD). */
+  onAddEvent: (week: string) => void;
+  onEditEvent: (ev: ScheduleEvent) => void;
   onRemoveEvent: (eventId: string) => void;
   getPersonName: (id: string) => string;
 }
@@ -378,13 +403,13 @@ function ScheduleTable({
   onUpdateCleaning,
   onToggleCancelled,
   onUpdateCancelMessage,
-  onAddExtraEvent,
+  onAddEvent,
+  onEditEvent,
   onRemoveEvent,
   getPersonName,
 }: TableProps) {
   const weekGroups = groupByWeek(schedule.events);
   const sortedWeeks = Array.from(weekGroups.entries()).sort(([a], [b]) => a - b);
-  const allDates = schedule.events.map((e) => e.date);
 
   // Agrupar: ushers en una columna, el resto columnas individuales
   const usherRoles    = config.roles.filter((r) => r.type === 'usher');
@@ -429,12 +454,17 @@ function ScheduleTable({
                 const date = fromISO(ev.date);
                 const eventTakenIds = ev.assignments.flatMap((a) => a.personIds).filter(Boolean);
                 return (
-                  <tr key={ev.id} className={ev.cancelled ? 'row-cancelled' : ''}>
+                  <tr key={ev.id} className={ev.name ? 'row-special' : ev.cancelled ? 'row-cancelled' : ''}>
                     {idx === 0 && (
                       <td rowSpan={events.length} className="cell-week">{week}</td>
                     )}
 
-                    {ev.cancelled ? (
+                    {ev.name ? (
+                      <td colSpan={2 + visibleRoleCols} className="cell-special">
+                        <span className="special-date">{formatDateRange(ev.date, ev.endDate)}</span>
+                        <span className="special-name">{ev.name}</span>
+                      </td>
+                    ) : ev.cancelled ? (
                       <td colSpan={2 + visibleRoleCols} className="cell-cancel">
                         <span className="cancel-x">✕</span>
                         <input
@@ -526,13 +556,23 @@ function ScheduleTable({
                     )}
 
                     <td className="cell-row-actions no-print">
-                      <button
-                        className={`btn-xs ${ev.cancelled ? 'btn-warning' : 'btn-outline'}`}
-                        title={ev.cancelled ? 'Restaurar evento' : 'Cancelar evento'}
-                        onClick={() => onToggleCancelled(ev.id)}
-                      >
-                        {ev.cancelled ? '↩' : '✕'}
-                      </button>
+                      {ev.name ? (
+                        <button
+                          className="btn-xs btn-secondary"
+                          title="Editar evento"
+                          onClick={() => onEditEvent(ev)}
+                        >
+                          ✎
+                        </button>
+                      ) : (
+                        <button
+                          className={`btn-xs ${ev.cancelled ? 'btn-warning' : 'btn-outline'}`}
+                          title={ev.cancelled ? 'Restaurar evento' : 'Cancelar evento'}
+                          onClick={() => onToggleCancelled(ev.id)}
+                        >
+                          {ev.cancelled ? '↩' : '✕'}
+                        </button>
+                      )}
                       <button
                         className="btn-xs btn-danger"
                         title="Eliminar fila"
@@ -549,7 +589,7 @@ function ScheduleTable({
                 <td colSpan={3 + visibleRoleCols + 1}>
                   <button
                     className="btn-add-event"
-                    onClick={() => onAddExtraEvent(week, allDates)}
+                    onClick={() => onAddEvent(weekStart(events[0].date))}
                   >
                     + Agregar evento a la semana {week}
                   </button>

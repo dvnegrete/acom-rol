@@ -73,6 +73,10 @@ export interface Assignment {
 
 export interface ScheduleEvent {
   id: string;
+  /** Nombre del evento especial. Si existe, la fila no lleva asignaciones. */
+  name?: string;
+  /** Último día del evento especial, si dura varios ("YYYY-MM-DD"). */
+  endDate?: string;
   date: string; // "YYYY-MM-DD"
   cancelled: boolean;
   cancelMessage: string;

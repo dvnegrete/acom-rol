@@ -19,6 +19,18 @@ export const fromISO = (s: string) => {
   return new Date(y, m - 1, d);
 };
 
+/** "4 de diciembre" · "4 al 6 de diciembre" · "30 de diciembre al 2 de enero" */
+export function formatDateRange(start: string, end?: string): string {
+  const from = fromISO(start);
+  const to = fromISO(end ?? start);
+  const monthOf = (d: Date) => getMonthName(d.getMonth() + 1).toLowerCase();
+  const last = `${to.getDate()} de ${monthOf(to)}`;
+  if (start === (end ?? start)) return last;
+  return from.getMonth() === to.getMonth()
+    ? `${from.getDate()} al ${last}`
+    : `${from.getDate()} de ${monthOf(from)} al ${last}`;
+}
+
 export function getEventDates(year: number, month: number, eventDays: number[]): Date[] {
   const result: Date[] = [];
   const days = new Date(year, month, 0).getDate();
@@ -135,13 +147,13 @@ export function assignCleaning(
 
   let previous = last?.groups.at(-1) ?? 0;
   for (const ev of events) {
-    // Un día cancelado no gasta turno
-    if (ev.cancelled || turns.has(turnOf(ev.date))) continue;
+    // Los días cancelados y los eventos especiales no gastan turno
+    if (ev.cancelled || ev.name || turns.has(turnOf(ev.date))) continue;
     const groups = Array.from({ length: groupsPerTurn }, (_, i) => ((previous + i) % groupCount) + 1);
     turns.set(turnOf(ev.date), groups);
     previous = groups[groups.length - 1];
   }
-  return events.map((ev) => ({ ...ev, cleaning: turns.get(turnOf(ev.date)) ?? [] }));
+  return events.map((ev) => (ev.name ? ev : { ...ev, cleaning: turns.get(turnOf(ev.date)) ?? [] }));
 }
 
 export function generateSchedule(
