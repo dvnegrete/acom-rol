@@ -656,9 +656,9 @@ input:focus, select:focus {
 .person-picker-empty { padding: .5rem; font-size: .8rem; color: var(--text-muted); }
 
 .slot-label {
-  color: var(--primary);
-  /* font-weight: 700;
-  font-size: .78rem; */
+  font-size: .68rem;
+  font-weight: 400;
+  color: var(--text-muted);
 }
 
 /* ── People page ────────────────────────────────────────────────────────── */
@@ -951,12 +951,7 @@ input:focus, select:focus {
   .cleaning-print-text { display: block; font-size: 10pt; line-height: 1.3; }
   .cleaning-print-text span { display: block; }
 
-  .slot-label {
-    color: var(--header-bg);
-    font-weight: 700;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
+  .slot-label { font-size: 7pt; }
 
   @page {
     size: portrait;
