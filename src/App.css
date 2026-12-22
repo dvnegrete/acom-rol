@@ -852,7 +852,17 @@ input:focus, select:focus {
 
   .app-main { padding: 0; max-width: 100%; }
   .schedule-page { gap: 0; }
-  .schedule-document { border: none; box-shadow: none; padding: 0; border-radius: 0; }
+  /* Centrado horizontal: el documento mide lo que su tabla y el espacio sobrante
+     queda a los lados, en vez de ensanchar las columnas */
+  .schedule-document {
+    width: fit-content;
+    max-width: 100%;
+    margin-inline: auto;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    border-radius: 0;
+  }
 
   /* Título compacto */
   .schedule-title {
@@ -863,12 +873,11 @@ input:focus, select:focus {
   .schedule-label { font-size: 6pt; letter-spacing: .08em; }
   .schedule-month { font-size: 11pt; color: var(--print-text); }
 
-  /* Tabla: ancho fijo para controlar columnas, fuente pequeña */
+  /* Tabla: ancho según el contenido, fuente pequeña */
   .table-wrapper { overflow: visible; }
   .schedule-table {
     font-size: 7pt;
-    width: 100%;
-    table-layout: fixed;
+    width: auto;
   }
 
   /* Ocultar columna Semana en impresión */
@@ -948,19 +957,21 @@ input:focus, select:focus {
   .cancel-input { display: none; }
   .cancel-print-text { display: inline; }
 
-  /* Columnas angostas; Acomodadores ocupa el ancho restante */
+  /* Columnas angostas; Acomodadores mide lo que su nombre más largo */
   .schedule-table .col-day      { width: 1.3cm; }
   .schedule-table .col-date     { width: 1.3cm; }
   .schedule-table .col-role     { width: 3cm; }
   .schedule-table .col-cleaning { width: 2.2cm; }
   .cell-cleaning { vertical-align: middle !important; }
+  /* Un texto largo de evento baja de línea; no ensancha la tabla */
+  .cell-special, .cell-cancel { max-width: 0; }
   .cleaning-print-text { display: block; font-size: 10pt; line-height: 1.25; }
   .cleaning-print-text span { display: block; }
 
   .slot-label { font-size: 7pt; }
 
   @page {
-    size: portrait;
+    size: letter portrait;
     margin: 1.2cm 2cm;
   }
 }
