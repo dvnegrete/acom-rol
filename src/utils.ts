@@ -29,30 +29,29 @@ export function getEventDates(year: number, month: number, eventDays: number[]):
   return result;
 }
 
-/** Número de semana ISO del año (lunes-domingo). */
-function isoWeek(date: Date): number {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const day = d.getUTCDay() || 7; // lun=1 … dom=7
-  d.setUTCDate(d.getUTCDate() + 4 - day);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  return Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+/** Lunes (YYYY-MM-DD) de la semana lunes-domingo a la que pertenece la fecha. */
+export function weekStart(iso: string): string {
+  const d = fromISO(iso);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return toISO(d);
 }
 
 /**
- * Agrupa eventos por semana ISO y los renumera 1, 2, 3…
+ * Agrupa eventos por semana (lunes-domingo) y las numera 1, 2, 3…
  * → Wed 1-Apr y Sun 5-Apr quedan en la misma semana.
  */
 export function groupByWeek(events: ScheduleEvent[]): Map<number, ScheduleEvent[]> {
-  const byISO = new Map<number, ScheduleEvent[]>();
+  const byWeek = new Map<string, ScheduleEvent[]>();
   for (const ev of events) {
-    const w = isoWeek(fromISO(ev.date));
-    if (!byISO.has(w)) byISO.set(w, []);
-    byISO.get(w)!.push(ev);
+    const w = weekStart(ev.date);
+    if (!byWeek.has(w)) byWeek.set(w, []);
+    byWeek.get(w)!.push(ev);
   }
-  const sortedKeys = Array.from(byISO.keys()).sort((a, b) => a - b);
-  const result = new Map<number, ScheduleEvent[]>();
-  sortedKeys.forEach((k, i) => result.set(i + 1, byISO.get(k)!));
-  return result;
+  return new Map(
+    Array.from(byWeek.keys())
+      .sort()
+      .map((w, i) => [i + 1, byWeek.get(w)!])
+  );
 }
 
 // ── Text helpers ────────────────────────────────────────────────────────────
