@@ -1,5 +1,5 @@
 import { useState, useEffect, Fragment } from 'react';
-import type { AppConfig, CleaningConfig, MonthSchedule, ScheduleEvent, Person } from '../types';
+import type { AppConfig, Assignment, CleaningConfig, MonthSchedule, ScheduleEvent, Person } from '../types';
 import { configDB, schedulesDB, personsDB } from '../db';
 import EventDialog from '../components/EventDialog';
 import type { EventFormData } from '../components/EventDialog';
@@ -20,6 +20,15 @@ const loadHistory = async (year: number, month: number) =>
 /** Por fecha; un evento especial va antes que la reunión del mismo día. */
 const sortEvents = (events: ScheduleEvent[]) =>
   events.sort((a, b) => a.date.localeCompare(b.date) || Number(!a.name) - Number(!b.name));
+
+/** Asigna una persona; crea el puesto si se agregó después de generar el programa. */
+const setAssignment = (list: Assignment[], roleId: string, idx: number, personId: string) => {
+  const current = list.find((a) => a.roleId === roleId)?.personIds ?? [];
+  const personIds = Array.from({ length: Math.max(current.length, idx + 1) }, (_, i) =>
+    i === idx ? personId : current[i] ?? ''
+  );
+  return [...list.filter((a) => a.roleId !== roleId), { roleId, personIds }];
+};
 
 interface SchedulePageProps {
   /** Informa si hay cambios sin guardar, para avisar antes de salir. */
@@ -132,12 +141,7 @@ export default function SchedulePage({ onDirtyChange }: SchedulePageProps) {
             ? ev
             : {
                 ...ev,
-                assignments: ev.assignments.map((a) => {
-                  if (a.roleId !== roleId) return a;
-                  const ids = [...a.personIds];
-                  ids[idx] = personId;
-                  return { ...a, personIds: ids };
-                }),
+                assignments: setAssignment(ev.assignments, roleId, idx, personId),
               }
         ),
       };
