@@ -64,9 +64,11 @@ export default function PersonHistory({ style, name, date, months, onSuggest, on
                     <span className="person-history-date">
                       {getDayShort(fromISO(item.date))} {formatShortDate(fromISO(item.date))}
                     </span>
-                    <span>
-                      {item.roles.join(', ')}
-                      {item.date === date && <em> · esta fecha</em>}
+                    <span className="person-history-roles">
+                      {item.roles.map((role, i) => (
+                        <span key={i} className={`chip chip-${role.type ?? 'removed'}`}>{role.name}</span>
+                      ))}
+                      {item.date === date && <em>esta fecha</em>}
                     </span>
                   </li>
                 ))}

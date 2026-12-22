@@ -1,4 +1,4 @@
-import type { CleaningConfig, Person, RoleConfig, MonthSchedule, ScheduleEvent, Assignment } from './types';
+import type { CleaningConfig, Person, RoleConfig, RoleType, MonthSchedule, ScheduleEvent, Assignment } from './types';
 
 // ── Date helpers ────────────────────────────────────────────────────────────
 
@@ -151,7 +151,8 @@ export interface MonthHistory {
   title: string;
   /** false = ese mes no tiene programa. */
   saved: boolean;
-  items: { date: string; roles: string[] }[];
+  /** `type` falta si el puesto ya no existe en la configuración. */
+  items: { date: string; roles: { name: string; type?: RoleType }[] }[];
 }
 
 /** Asignaciones de una persona en el programa actual y en los `monthsBack` meses anteriores. */
@@ -167,20 +168,23 @@ export function personHistory(
     const id = toISO(first).slice(0, 7);
     const schedule = back === 0 ? current : previous.find((s) => s.id === id);
 
-    const byDate = new Map<string, string[]>();
+    const byDate = new Map<string, MonthHistory['items'][number]['roles']>();
     for (const ev of schedule?.events ?? []) {
       if (ev.cancelled) continue;
       for (const { roleId, personIds } of ev.assignments) {
         if (!personIds.includes(personId)) continue;
-        const role = roles.find((r) => r.id === roleId)?.name ?? 'Puesto eliminado';
-        byDate.set(ev.date, [...(byDate.get(ev.date) ?? []), role]);
+        const role = roles.find((r) => r.id === roleId);
+        byDate.set(ev.date, [
+          ...(byDate.get(ev.date) ?? []),
+          { name: role?.name ?? 'Puesto eliminado', type: role?.type },
+        ]);
       }
     }
     return {
       id,
       title: `${getMonthName(first.getMonth() + 1)} ${first.getFullYear()}`,
       saved: schedule !== undefined,
-      items: Array.from(byDate, ([date, names]) => ({ date, roles: names }))
+      items: Array.from(byDate, ([date, dateRoles]) => ({ date, roles: dateRoles }))
         .sort((a, b) => b.date.localeCompare(a.date)),
     };
   });

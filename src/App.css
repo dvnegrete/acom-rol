@@ -746,8 +746,8 @@ input:focus, select:focus {
 }
 .person-history h4 span { font-weight: 400; color: var(--text-muted); }
 .person-history ul { list-style: none; }
-.person-history li { display: flex; gap: .75rem; padding: .2rem .35rem; border-radius: 4px; }
-.person-history li.current { background: var(--primary-light); }
+.person-history li { display: flex; align-items: baseline; gap: .75rem; padding: .2rem .35rem; border-radius: 4px; }
+.person-history li.current { background: var(--surface-hover); }
 .person-history li span { min-width: 0; overflow-wrap: anywhere; }
 .person-history li .person-history-date {
   flex: 0 0 6.6rem;
@@ -755,6 +755,8 @@ input:focus, select:focus {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+.person-history-roles { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .4rem; }
+.person-history-roles em { font-size: .75rem; color: var(--text-muted); }
 .person-history-empty { padding: .2rem .35rem; color: var(--text-muted); font-style: italic; }
 .person-history-suggest { flex-shrink: 0; margin: .5rem .75rem .65rem; }
 .person-history-suggest:disabled { opacity: .5; cursor: not-allowed; }
@@ -848,6 +850,8 @@ input:focus, select:focus {
 .chip-usher      { background: var(--role-usher-bg); color: var(--role-usher); }
 .chip-supervisor { background: var(--role-supervisor-bg); color: var(--role-supervisor); }
 .chip-assistant  { background: var(--role-assistant-bg); color: var(--role-assistant); }
+
+.chip-removed    { background: var(--bg); color: var(--secondary); }
 
 .cell-chips { display: flex; gap: .3rem; flex-wrap: wrap; }
 .cell-rotation { white-space: nowrap; font-size: .9rem; }
