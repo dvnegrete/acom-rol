@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import type { Person } from '../types';
 import { PERSON_ROLES } from '../types';
-import { exportBackup } from '../backup';
-import { personsDB } from '../db';
+import { exportBackup, isBackup, parseBackup } from '../backup';
+import { personsDB, replaceAll, schedulesDB } from '../db';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -204,17 +204,47 @@ export default function PeoplePage() {
     }
   };
 
+  // ── Importar respaldo ─────────────────────────────────────────────────────
+
+  const importBackup = async (text: string) => {
+    const backup = parseBackup(text);
+    const summary = `${backup.persons.length} persona(s) y ${backup.schedules.length} programa(s)`;
+    const [current, schedules] = await Promise.all([personsDB.getAll(), schedulesDB.getAll()]);
+    if (
+      current.length + schedules.length > 0 &&
+      !confirm(
+        `El respaldo del ${new Date(backup.exportedAt).toLocaleString('es')} contiene ${summary}.\n\n` +
+        `Reemplazará TODO lo que hay en este navegador: ${current.length} persona(s), ` +
+        `${schedules.length} programa(s) y la configuración.\n\n¿Continuar?`
+      )
+    ) return;
+    await replaceAll(backup);
+    cancel();
+    setFilterRole(null);
+    await load();
+    showMsg(true, `✓ Respaldo importado: ${summary} y la configuración`);
+  };
+
   // ── CSV import ────────────────────────────────────────────────────────────
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const result = await importFromCSV(await file.text());
+    if (fileRef.current) fileRef.current.value = '';
+    const content = await file.text();
+    if (isBackup(content)) {
+      try {
+        await importBackup(content);
+      } catch (err) {
+        showMsg(false, `No se importó nada. ${err instanceof Error ? err.message : ''}`);
+      }
+      return;
+    }
+    const result = await importFromCSV(content);
     load();
     const text = `✓ ${result.imported} persona(s) importada(s) — funciones pendientes de configurar` +
       (result.errors.length ? `  ·  ${result.errors.length} error(es)` : '');
     showMsg(result.errors.length === 0, text);
-    if (fileRef.current) fileRef.current.value = '';
   };
 
   // ── Inline function toggle ────────────────────────────────────────────────
@@ -310,10 +340,10 @@ export default function PeoplePage() {
             Lista de Personas ({people.length})
           </h3>
           <div className="import-area">
-            <input ref={fileRef} type="file" accept=".csv,text/csv"
+            <input ref={fileRef} type="file" accept=".txt,.csv,.json,text/plain,text/csv,application/json"
               style={{ display: 'none' }} onChange={handleFile} />
             <button className="btn-secondary btn-sm" onClick={() => fileRef.current?.click()}>
-              ↑ Importar CSV
+              ↑ Importar
             </button>
             <button
               className="btn-secondary btn-sm"
@@ -339,7 +369,12 @@ export default function PeoplePage() {
         </div>
 
         <p className="hint">
-          CSV: <code>Nombre, Rol, Activo</code> — Roles: <code>{PERSON_ROLES.map(r => r.id).join(' · ')}</code> — Activo: <code>SI</code> / <code>NO</code>.
+          <strong>Exportar</strong> crea un respaldo con las personas, la configuración y los programas
+          guardados. Para llevarlo a otro navegador, envía el archivo (por ejemplo, por WhatsApp) y
+          ábrelo allí con <strong>Importar</strong>.
+        </p>
+        <p className="hint">
+          Importar también acepta listas en CSV: <code>Nombre, Rol, Activo</code> — Roles: <code>{PERSON_ROLES.map(r => r.id).join(' · ')}</code> — Activo: <code>SI</code> / <code>NO</code>.
           Las funciones se asignan aquí después de importar.
         </p>
 

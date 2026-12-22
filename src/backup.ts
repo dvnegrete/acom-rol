@@ -57,3 +57,44 @@ export async function exportBackup(): Promise<boolean> {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return true;
 }
+
+/** Un respaldo es JSON; cualquier otro texto se trata como CSV. */
+export const isBackup = (text: string) => text.replace(/^\uFEFF/, '').trimStart().startsWith('{');
+
+const isPerson = (p: Person) => typeof p?.id === 'string' && typeof p.name === 'string';
+
+const isConfig = (c: AppConfig | null) =>
+  c === null || (Array.isArray(c?.eventDays) && Array.isArray(c.roles));
+
+const isSchedule = (s: MonthSchedule) =>
+  typeof s?.id === 'string' &&
+  Array.isArray(s.events) &&
+  s.events.every(
+    (ev) =>
+      typeof ev?.id === 'string' &&
+      typeof ev.date === 'string' &&
+      Array.isArray(ev.assignments) &&
+      ev.assignments.every((a) => Array.isArray(a?.personIds))
+  );
+
+/** Lee y valida un respaldo. Lanza un Error con el motivo si no sirve. */
+export function parseBackup(text: string): Backup {
+  let data: Backup;
+  try {
+    data = JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch {
+    throw new Error('El archivo está dañado o incompleto.');
+  }
+  if (data.app !== 'acom-rol') throw new Error('El archivo no es un respaldo de AcomRol.');
+  if (data.version > VERSION) {
+    throw new Error('El respaldo es de una versión más nueva de AcomRol. Actualiza la página.');
+  }
+  if (
+    !Array.isArray(data.persons) || !data.persons.every(isPerson) ||
+    !isConfig(data.config) ||
+    !Array.isArray(data.schedules) || !data.schedules.every(isSchedule)
+  ) {
+    throw new Error('El respaldo está dañado o incompleto.');
+  }
+  return data;
+}

@@ -35,6 +35,36 @@ async function tx<T>(
   });
 }
 
+/** Sustituye todo el contenido en una sola transacción: se aplica completo o no cambia nada. */
+export async function replaceAll(data: {
+  persons: Person[];
+  config: AppConfig | null;
+  schedules: MonthSchedule[];
+}): Promise<void> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const t = db.transaction(['persons', 'config', 'schedules'], 'readwrite');
+    t.oncomplete = () => resolve();
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error);
+    const persons = t.objectStore('persons');
+    const config = t.objectStore('config');
+    const schedules = t.objectStore('schedules');
+    try {
+      persons.clear();
+      config.clear();
+      schedules.clear();
+      data.persons.forEach((p) => persons.put(p));
+      if (data.config) config.put({ key: 'main', value: data.config });
+      data.schedules.forEach((s) => schedules.put(s));
+    } catch (e) {
+      // put() lanza sin anular la transacción si un registro es inválido
+      t.abort();
+      reject(e);
+    }
+  });
+}
+
 export const personsDB = {
   getAll: () => tx<Person[]>('persons', 'readonly', (s) => s.getAll()),
   put: (p: Person) => tx<IDBValidKey>('persons', 'readwrite', (s) => s.put(p)),
