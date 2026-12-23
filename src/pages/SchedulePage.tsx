@@ -5,6 +5,7 @@ import EventDialog from '../components/EventDialog';
 import type { EventFormData } from '../components/EventDialog';
 import PersonSelect from '../components/PersonSelect';
 import RowAction, { Icon } from '../components/RowAction';
+import { fitOnPrint } from '../printFit';
 import type { RotationHistory } from '../utils';
 import { EMPTY_HISTORY, buildHistory, assignCleaning, countAssignments, formatDateRange, formatShortDate, generateSchedule, groupByWeek, fromISO, getDayShort, getMonthName, hasTalk, normalizeText, personHistory, toISO, weekStart } from '../utils';
 
@@ -88,6 +89,8 @@ export default function SchedulePage({ period, onPeriodChange, onDirtyChange }: 
     setHighlightedId('');
     setSaved(true);
   };
+
+  useEffect(fitOnPrint, []);
 
   // El programa del mes elegido se abre solo
   useEffect(() => {

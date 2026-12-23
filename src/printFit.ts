@@ -1,0 +1,73 @@
+/* Área útil de la hoja: carta menos los márgenes de @page (ver App.css). */
+const PAGE_WIDTH = '17.59cm';
+const PAGE_HEIGHT = '25.54cm';
+
+/** Holgura: la impresora puede medir el texto un poco distinto que la pantalla. */
+const SAFETY = 0.97;
+
+/** Por debajo de esta escala no se leería bien; el programa se reparte en varias hojas. */
+const MIN_ZOOM = 0.6;
+
+/** Estilos de la página tal como quedan al imprimir. */
+function printStyles(): string {
+  const read = (rules: CSSRuleList): string =>
+    Array.from(rules, (rule) => {
+      if (!(rule instanceof CSSMediaRule)) return rule.cssText;
+      if (rule.media.mediaText === 'print') return read(rule.cssRules);
+      return rule.media.mediaText.includes('screen') ? '' : rule.cssText;
+    }).join('\n');
+
+  return Array.from(document.styleSheets, (sheet) => {
+    try {
+      return read(sheet.cssRules);
+    } catch {
+      return ''; // Hoja de otro origen, p. ej. de una extensión del navegador
+    }
+  }).join('\n');
+}
+
+/** Escala con la que el programa cabe en una hoja; 1 si ya cabe. */
+function fitZoom(source: HTMLElement): number {
+  // Se mide en un marco aparte: la página sigue con los estilos de pantalla
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.style.cssText =
+    `position:fixed;left:-9999px;top:0;border:0;visibility:hidden;width:${PAGE_WIDTH};height:${PAGE_HEIGHT}`;
+  document.body.append(frame);
+  try {
+    const doc = frame.contentDocument!;
+    const style = doc.createElement('style');
+    style.textContent = `${printStyles()}\nhtml { overflow: hidden; }`;
+    doc.head.append(style);
+    const page = doc.createElement('div');
+    page.className = 'app-main';
+    const copy = doc.importNode(source, true);
+    page.append(copy);
+    doc.body.append(page);
+
+    const limit = frame.clientHeight * SAFETY;
+    let zoom = 1;
+    // Al reducir, el texto se acomoda distinto: se vuelve a medir hasta que quepa
+    for (let i = 0; i < 8; i++) {
+      copy.style.setProperty('zoom', String(zoom));
+      const height = page.getBoundingClientRect().height;
+      if (height <= limit) return zoom;
+      zoom = Math.floor(zoom * Math.min(limit / height, 0.995) * 1000) / 1000;
+      if (zoom < MIN_ZOOM) return 1;
+    }
+    return zoom;
+  } finally {
+    frame.remove();
+  }
+}
+
+/** Ajusta el programa a una hoja cada vez que se imprime, con el botón o con Ctrl+P. */
+export function fitOnPrint(): () => void {
+  const onBeforePrint = () => {
+    const source = document.querySelector<HTMLElement>('.schedule-document');
+    const zoom = source ? fitZoom(source) : 1;
+    document.documentElement.style.setProperty('--print-zoom', String(zoom));
+  };
+  window.addEventListener('beforeprint', onBeforePrint);
+  return () => window.removeEventListener('beforeprint', onBeforePrint);
+}

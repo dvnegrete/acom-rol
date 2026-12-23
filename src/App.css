@@ -968,6 +968,7 @@ input:focus, select:focus {
   .no-print { display: none !important; }
 
   body { background: var(--card); }
+  #root, .app { min-height: 0; }
 
   .app-main { padding: 0; max-width: 100%; }
   .schedule-page { gap: 0; }
@@ -981,6 +982,7 @@ input:focus, select:focus {
     box-shadow: none;
     padding: 0;
     border-radius: 0;
+    zoom: var(--print-zoom, 1); /* la calcula printFit.ts para que quepa en una hoja */
   }
 
   /* Título */
@@ -1100,6 +1102,7 @@ input:focus, select:focus {
 
   .slot-label { font-size: 7pt; }
 
+  /* Si cambia el tamaño o los márgenes, ajustar también printFit.ts */
   @page {
     size: letter portrait;
     margin: 1.2cm 2cm;
