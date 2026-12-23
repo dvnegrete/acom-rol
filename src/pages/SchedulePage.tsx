@@ -464,6 +464,7 @@ export default function SchedulePage({ period, onPeriodChange, onDirtyChange }: 
 
           <ScheduleTable
             schedule={schedule}
+            title={schedule.title?.trim() || defaultTitle}
             config={config}
             people={people}
             counts={counts}
@@ -535,6 +536,8 @@ export default function SchedulePage({ period, onPeriodChange, onDirtyChange }: 
 
 interface TableProps {
   schedule: MonthSchedule;
+  /** Título de la hoja, para repetirlo si se imprime en varias. */
+  title: string;
   config: AppConfig;
   people: Person[];
   counts: Map<string, number>;
@@ -557,6 +560,7 @@ interface TableProps {
 
 function ScheduleTable({
   schedule,
+  title,
   config,
   people,
   counts,
@@ -600,6 +604,17 @@ function ScheduleTable({
       </p>
       <table className="schedule-table">
         <thead>
+          {/* Solo al imprimir en varias hojas: el navegador repite el thead en cada una */}
+          <tr className="row-print-title">
+            <th colSpan={2 + visibleRoleCols}>
+              <div className="schedule-title">
+                <p className="schedule-label">{title}</p>
+                <p className="schedule-month">
+                  {getMonthName(schedule.month).toUpperCase()} {schedule.year}
+                </p>
+              </div>
+            </th>
+          </tr>
           <tr>
             <th className="col-sem">Sem.</th>
             <th className="col-day">Día</th>
